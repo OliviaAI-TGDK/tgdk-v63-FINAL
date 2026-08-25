@@ -1,0 +1,64 @@
+# Use Python 3.11 slim as the base image
+FROM python:3.11-slim
+RUN apt-get update && apt-get install -y lua5.4
+COPY mirrorblade.toml /etc/mirrorblade/
+COPY mirrorblade.py /app/
+COPY mirrorblade.lua /app/
+WORKDIR /app
+CMD ["python3", "mirrorblade.py"]
+# Set environment variables
+ENV PORT=8080 \
+    PYTHONUNBUFFERED=1 \
+    SUPPORT_EMAIL=acquisitions@tgdk.io
+
+# Install system dependencies
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+    git \
+    curl \
+    ffmpeg \
+    libsndfile1 \
+    libopenblas-dev \
+    libssl-dev \
+    openvpn \
+    wireguard && \
+    rm -rf /var/lib/apt/lists/*
+
+# Set working directory
+WORKDIR /app
+
+# Copy requirements and install Python dependencies
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
+
+# Copy the rest of the application
+COPY . .
+
+# Ensure permissions for static files
+RUN chmod 644 index.html fix_chat.js logo.jpg 2>/dev/null || true
+
+# Create a non-root user for security
+RUN useradd -m appuser && \
+    chown -R appuser:appuser /app
+USER appuser
+
+# Health check
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s \
+    CMD curl -f http://localhost:${PORT}/health || exit 1
+
+# Expose port
+EXPOSE ${PORT}
+
+# Run the application
+CMD ["sh", "-c", "uvicorn server:app --host 0.0.0.0 --port ${PORT}"]
+
+# Install WireGuard and Lua
+RUN apt-get update && apt-get install -y \
+    wireguard \
+    lua5.4 \
+    wireguard-tools \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create WireGuard config directory
+RUN mkdir -p /etc/wireguard

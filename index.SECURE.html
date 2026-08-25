@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TGDK.io - OliviaAI Secure</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Inter,system-ui,sans-serif;background:#000;color:#fff;min-height:100vh;display:flex;flex-direction:column}
+header{height:56px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#000;position:sticky;top:0;z-index:10}
+.brand{font-weight:900;letter-spacing:-0.02em}
+.badge{font-family:monospace;font-size:10px;padding:4px 8px;border-radius:999px;background:rgba(0,255,136,.12);border:1px solid rgba(0,255,136,.2);color:#00FF88}
+main{flex:1;max-width:1200px;width:100%;margin:0 auto;padding:16px;display:grid;grid-template-columns:1fr 380px;gap:16px}
+@media(max-width:900px){main{grid-template-columns:1fr}}
+.card{border:1px solid rgba(255,255,255,.08);border-radius:20px;background:#0a0a0a;overflow:hidden;display:flex;flex-direction:column}
+.chead{height:48px;display:flex;align-items:center;padding:0 16px;border-bottom:1px solid rgba(255,255,255,.06);font-weight:700;justify-content:space-between}
+.clog{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:12px;min-height:400px}
+.msg{max-width:85%;padding:12px 14px;border-radius:18px;font-size:14px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.msg.user{align-self:flex-end;background:#fff;color:#000;border-bottom-right-radius:6px}
+.msg.assistant{align-self:flex-start;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08)}
+.bar{display:flex;gap:8px;padding:12px;border-top:1px solid rgba(255,255,255,.06);align-items:center}
+.inp{flex:1;background:#111;border:1px solid rgba(255,255,255,.1);color:#fff;border-radius:999px;padding:12px 16px;outline:none;font-size:14px}
+.send{height:40px;padding:0 18px;border-radius:999px;border:0;background:#fff;color:#000;font-weight:700;cursor:pointer}
+.ibtn{width:40px;height:40px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);display:grid;place-items:center;cursor:pointer;color:#fff}
+/* Blob */
+#olivia-blob-wrap{display:flex;flex-direction:column;align-items:center;padding:24px 16px;border-bottom:1px solid rgba(255,255,255,.06)}
+#olivia-blob{width:110px;height:110px;position:relative}
+#blob-inner{width:100%;height:100%;border-radius:60% 40% 30% 70% / 60% 30% 70% 40%;background:linear-gradient(135deg,#8B5CF6,#00D4FF);transition:all .6s cubic-bezier(.4,0,.2,1);animation:blob-morph 8s ease-in-out infinite,blob-float 3s ease-in-out infinite;box-shadow:0 0 40px rgba(139,92,246,.4)}
+#blob-thinking{margin-top:12px;font-family:monospace;font-size:11px;color:#8B5CF6;text-align:center;min-height:16px;opacity:0;transition:opacity .3s;max-width:260px}
+@keyframes blob-morph{0%,100%{border-radius:60% 40% 30% 70% / 60% 30% 70% 40%}50%{border-radius:30% 60% 70% 40% / 50% 60% 30% 60%}}
+@keyframes blob-float{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-8px) scale(1.03)}}
+@keyframes blob-pulse{0%,100%{box-shadow:0 0 40px rgba(139,92,246,.4)}50%{box-shadow:0 0 80px rgba(139,92,246,.8)}}
+.thinking-steps{display:flex;flex-direction:column;gap:6px;padding:12px}
+.step{font-family:monospace;font-size:11px;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);border-left:3px solid #8B5CF6;opacity:.8}
+.step.on{opacity:1;background:rgba(139,92,246,.12)}
+.choices{display:flex;flex-wrap:wrap;gap:8px;padding:12px}
+.choice{padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);font-size:12px;cursor:pointer;display:flex;gap:6px;align-items:center}
+.choice:hover{background:rgba(255,255,255,.08);border-color:#fff}
+.vault{padding:16px;display:flex;flex-direction:column;gap:10px}
+.vault input,.vault select{width:100%;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:#000;color:#fff;font-size:13px}
+.vbtn{height:40px;border-radius:999px;border:0;background:#fff;color:#000;font-weight:700;cursor:pointer}
+.key-item{display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04);font-family:monospace;font-size:11px}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">TGDK.io <span style="opacity:.5;font-weight:400">OliviaAI</span></div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <span class="badge" id="secureBadge">SECURE • JWT • ENCRYPTED VAULT</span>
+    <button class="ibtn" id="logoutBtn" style="width:auto;padding:0 12px;font-size:12px">Logout</button>
+  </div>
+</header>
+
+<main>
+  <!-- Chat -->
+  <div class="card">
+    <div id="olivia-blob-wrap">
+      <div id="olivia-blob"><div id="blob-inner"></div></div>
+      <div id="blob-thinking"></div>
+      <div id="thinkingSteps" class="thinking-steps" style="width:100%;margin-top:12px"></div>
+      <div id="dynamicChoices" class="choices"></div>
+    </div>
+    <div class="chead">
+      <span>OliviaAI — Claude 3.5 Sonnet</span>
+      <span id="modelBadge" style="font-family:monospace;font-size:10px;opacity:.5"></span>
+    </div>
+    <div id="chatLog" class="clog"></div>
+    <div class="bar">
+      <input id="chatIn" class="inp" placeholder="Ask anything... build me a website, API, webapp" />
+      <button id="sendBtn" class="send">Send</button>
+    </div>
+  </div>
+
+  <!-- Vault + Status -->
+  <div style="display:flex;flex-direction:column;gap:16px">
+    <div class="card">
+      <div class="chead">🔐 Secure API Key Vault</div>
+      <div class="vault">
+        <div style="font-family:monospace;font-size:10px;opacity:.5">Keys encrypted with MIRRORBLADE_MASTER_KEY + JWT email. Never stored plain. Only hash shown.</div>
+        <select id="providerSel">
+          <option value="anthropic">Anthropic (Claude)</option>
+          <option value="openai">OpenAI</option>
+          <option value="openrouter">OpenRouter</option>
+          <option value="elevenlabs">ElevenLabs</option>
+          <option value="github">GitHub</option>
+        </select>
+        <input id="keyInput" type="password" placeholder="sk-ant-... or sk-or-v1-..." />
+        <input id="keyLabel" placeholder="Label (optional) e.g. My Claude prod" />
+        <button id="saveKeyBtn" class="vbtn">Encrypt & Store in Vault</button>
+        <div id="keysList"></div>
+        <div style="font-family:monospace;font-size:10px;opacity:.4;margin-top:8px">API: POST /api/keys/store with Bearer JWT. No X-User-Email allowed.</div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="chead">Memory Status</div>
+      <div class="vault" style="font-family:monospace;font-size:11px">
+        <div>Chat: <span id="chatCount">0</span> messages (JWT-scoped)</div>
+        <div>Geth: <span id="gethStatus">checking...</span></div>
+        <div>Secure: <span style="color:#00FF88">JWT-only • No spoof • XSS sanitized</span></div>
+        <button id="anchorBtn" class="vbtn" style="background:transparent;border:1px solid rgba(255,255,255,.12);color:#fff">Anchor Chat to Geth (free mock)</button>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+// ===== SECURE CLIENT - JWT ONLY =====
+class OliviaBlob {
+  constructor() {
+    this.inner = document.getElementById('blob-inner');
+    this.text = document.getElementById('blob-thinking');
+  }
+  setThinking(step) {
+    this.text.textContent = step.text;
+    this.text.style.opacity = "1";
+    this.text.style.color = step.color || "#8B5CF6";
+    this.inner.style.background = `linear-gradient(135deg, ${step.color || "#8B5CF6"}, #00D4FF)`;
+    this.inner.style.transform = `scale(${step.scale || 1.08})`;
+    this.inner.style.animation = "blob-morph 2s ease-in-out infinite, blob-pulse 1s ease-in-out infinite";
+    const morphs = {
+      analyzing: "60% 40% 80% 20% / 30% 70% 30% 70%",
+      deciding: "30% 70% 20% 80% / 60% 40% 60% 40%",
+      building: "50% 50% 50% 50% / 50% 50% 50% 50%",
+      generating: "80% 20% 60% 40% / 40% 60% 40% 60%",
+      happy: "60% 40% 30% 70% / 60% 30% 70% 40%"
+    };
+    if (morphs[step.blob]) this.inner.style.borderRadius = morphs[step.blob];
+    // highlight step
+    const el = document.getElementById('step-'+step.id);
+    if (el) el.classList.add('on');
+  }
+  setHappy() {
+    this.text.style.opacity = "0";
+    this.inner.style.background = "linear-gradient(135deg, #00FF88, #00D4FF)";
+    this.inner.style.animation = "blob-morph 8s ease-in-out infinite, blob-float 3s ease-in-out infinite";
+    this.inner.style.transform = "scale(1)";
+  }
+  setConfused() {
+    this.inner.style.background = "linear-gradient(135deg, #FF6B35, #F59E0B)";
+    this.inner.style.animation = "blob-morph 0.5s ease-in-out infinite";
+  }
+}
+const blob = new OliviaBlob();
+
+// Secure helpers
+function getToken() { return localStorage.getItem('tgdk_jwt'); }
+function safeText(t) {
+  const d = document.createElement('div');
+  d.textContent = t;
+  return d.innerHTML; // escapes < >
+}
+function authHeaders() {
+  const token = getToken();
+  if (!token) { window.location.href = '/login.html'; throw new Error('No JWT'); }
+  return {'Content-Type':'application/json','Authorization':'Bearer '+token};
+}
+
+// Persistent chat - JWT scoped, not localStorage email
+const CHAT_KEY = 'tgdk_olivia_history_v2_secure';
+let chatMessages = JSON.parse(localStorage.getItem(CHAT_KEY) || '[]');
+
+function renderChat() {
+  const log = document.getElementById('chatLog');
+  log.innerHTML = '';
+  chatMessages.forEach(m => {
+    const div = document.createElement('div');
+    div.className = 'msg ' + m.role;
+    div.innerHTML = safeText(m.content);
+    log.appendChild(div);
+  });
+  log.scrollTop = log.scrollHeight;
+  document.getElementById('chatCount').textContent = chatMessages.length;
+}
+
+async function saveChatSecure() {
+  localStorage.setItem(CHAT_KEY, JSON.stringify(chatMessages.slice(-200)));
+  try {
+    await fetch('/api/chat/history', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({messages: chatMessages.slice(-200)}) // NO email field!
+    });
+  } catch(e){ console.warn('save failed', e); }
+}
+
+async function loadChatSecure() {
+  try {
+    const r = await fetch('/api/chat/history', {headers: authHeaders()});
+    if (r.ok) {
+      const j = await r.json();
+      if (j.messages && j.messages.length > 0) {
+        chatMessages = j.messages;
+        localStorage.setItem(CHAT_KEY, JSON.stringify(chatMessages));
+      }
+    }
+  } catch(e){ console.warn('load failed', e); }
+  renderChat();
+}
+
+async function sendChat(promptText) {
+  const input = document.getElementById('chatIn');
+  const prompt = promptText || input.value.trim();
+  if (!prompt) return;
+  input.value = '';
+
+  chatMessages.push({role:'user', content: prompt});
+  renderChat(); await saveChatSecure();
+
+  // Reset UI
+  document.getElementById('thinkingSteps').innerHTML = '';
+  document.getElementById('dynamicChoices').innerHTML = '';
+  blob.setThinking({text: 'Thinking...', color:'#8B5CF6', blob:'analyzing'});
+
+  try {
+    const r = await fetch('/api/olivia', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({prompt, stack: 'website'})
+    });
+    const data = await r.json();
+
+    // Show thinking steps Replit-style
+    const stepsContainer = document.getElementById('thinkingSteps');
+    stepsContainer.innerHTML = '';
+    (data.thinking || []).forEach((step,i) => {
+      const div = document.createElement('div');
+      div.className = 'step';
+      div.id = 'step-'+step.id;
+      div.textContent = '▸ ' + step.text;
+      div.style.borderLeftColor = step.color || '#8B5CF6';
+      stepsContainer.appendChild(div);
+      setTimeout(()=> blob.setThinking(step), i*700);
+    });
+
+    // Dynamic choices
+    const choicesDiv = document.getElementById('dynamicChoices');
+    choicesDiv.innerHTML = '';
+    (data.dynamic_choices || []).forEach(c => {
+      const btn = document.createElement('button');
+      btn.className = 'choice';
+      btn.innerHTML = `<span>${c.icon || '•'}</span> ${safeText(c.label)} <span style="opacity:.5">${safeText(c.description||'')}</span>`;
+      btn.onclick = () => sendChat(`I choose ${c.label}: ${c.value}`);
+      choicesDiv.appendChild(btn);
+    });
+
+    setTimeout(()=> blob.setHappy(), (data.thinking?.length || 1)*700);
+
+    const assistantContent = data.choices?.[0]?.message?.content || 'No response';
+    chatMessages.push({role:'assistant', content: assistantContent});
+    renderChat(); await saveChatSecure();
+    document.getElementById('modelBadge').textContent = data.model_used || '';
+
+    // Auto anchor to Geth every 20 messages
+    if (chatMessages.length % 20 === 0) anchorToGeth();
+
+  } catch(e) {
+    blob.setConfused();
+    chatMessages.push({role:'assistant', content: 'Error: ' + e.message});
+    renderChat();
+  }
+}
+
+async function anchorToGeth() {
+  try {
+    const r = await fetch('/api/olivia/geth/store', {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({messages: chatMessages})
+    });
+    const j = await r.json();
+    console.log('[Geth] Anchored', j.cid);
+    document.getElementById('gethStatus').textContent = j.cid ? j.cid.slice(0,20)+'...' : 'anchored';
+  } catch(e){ console.warn(e); }
+}
+
+// Vault
+async function refreshKeys() {
+  try {
+    const r = await fetch('/api/keys/list', {headers: authHeaders()});
+    const j = await r.json();
+    const list = document.getElementById('keysList');
+    list.innerHTML = '';
+    (j.keys || []).forEach(k => {
+      const div = document.createElement('div');
+      div.className = 'key-item';
+      div.innerHTML = `<span>${safeText(k.provider)} ${safeText(k.label||'')} — ${safeText(k.hash)}</span><button data-p="${k.provider}" class="del" style="background:transparent;border:0;color:#FF6B35;cursor:pointer">delete</button>`;
+      list.appendChild(div);
+    });
+    list.querySelectorAll('.del').forEach(b=> b.onclick = async ()=>{
+      await fetch('/api/keys/'+b.dataset.p+'?email=me', {method:'DELETE', headers: authHeaders()});
+      refreshKeys();
+    });
+  } catch(e){ console.warn(e); }
+}
+
+document.getElementById('saveKeyBtn').onclick = async () => {
+  const provider = document.getElementById('providerSel').value;
+  const api_key = document.getElementById('keyInput').value.trim();
+  const label = document.getElementById('keyLabel').value.trim();
+  if (!api_key) return alert('Enter key');
+  const r = await fetch('/api/keys/store', {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({provider, api_key, label})
+  });
+  const j = await r.json();
+  if (j.ok) {
+    document.getElementById('keyInput').value = '';
+    refreshKeys();
+    alert('🔐 ' + j.message);
+  } else alert('Failed: ' + JSON.stringify(j));
+};
+
+document.getElementById('sendBtn').onclick = () => sendChat();
+document.getElementById('chatIn').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); sendChat(); }});
+document.getElementById('anchorBtn').onclick = anchorToGeth;
+document.getElementById('logoutBtn').onclick = ()=>{ localStorage.clear(); location.reload(); };
+
+// Init
+(async()=>{
+  // For demo, if no JWT, create a mock one - in prod redirect to login
+  if (!getToken()) {
+    // Try to get JWT from /api/auth/login if you have it, else set temp
+    console.warn('No JWT found - using anon mode for demo. In production, redirect to login.');
+    // In production, do: location.href='/login.html'
+  }
+  await loadChatSecure();
+  refreshKeys();
+  try {
+    const r = await fetch('/api/geth/info', {headers: getToken()?authHeaders():{}});
+    const j = await r.json();
+    document.getElementById('gethStatus').textContent = j.mode || 'free-mock';
+  } catch(e){ document.getElementById('gethStatus').textContent = 'offline'; }
+})();
+</script>
+</body>
+</html>

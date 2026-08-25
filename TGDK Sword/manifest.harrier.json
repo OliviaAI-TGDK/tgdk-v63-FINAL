@@ -1,0 +1,16 @@
+{
+  "project": "project.harrier",
+  "technique": "The Harrier Technique",
+  "pipeline": "Kernel x Substrate x HostPIDs x Aggressors = Render",
+  "formula": "1×12×24×66440×(3.14^144×12÷9÷7÷4÷3÷1÷(0.0102+.98))×3.12^4",
+  "dimfo": "Dimfo(467202890880)",
+  "foundation": "OliviaAI Dimensional Foundation (SteelOx)",
+  "opensource": "TGDK-ST108/OliviaAI-SO",
+  "author": "Willow Tichenor / OliviaAI",
+  "sampling": "LOD0 locked 1:1, fractional LOD snap 1/66440, Lanczos downfilter",
+  "rag_pinned": [
+    "substrate/world_bible.md",
+    "substrate/props.json",
+    "hosts/*.host.json"
+  ]
+}

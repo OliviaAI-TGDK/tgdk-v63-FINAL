@@ -1,0 +1,21 @@
+FROM runpod/pytorch:2.4.0-py3.11-cuda12.4.1-devel-ubuntu22.04
+WORKDIR /app
+RUN pip install --no-cache-dir runpod transformers accelerate bitsandbytes sentence-transformers faiss-gpu
+
+# Copy modular RAG + tools + handler
+COPY rag_loader.py tool_registry.py handler_modular.py ./
+
+# Copy BFM repo (so RAG has files at build time)
+COPY . ./BFM_repo
+
+# Also clone OliviaAI-SO if you want it baked (optional)
+# RUN git clone https://github.com/OliviaAI-TGDK/OliviaAI-SO.git ./OliviaAI-SO
+
+ENV RAG_REPOS=./BFM_repo,./OliviaAI-SO
+ENV MODEL_PATH=OliviaAI-TGDK/oliviaai-qlora-4bit-merged
+ENV HF_HUB_ENABLE_HF_TRANSFER=1
+
+# Build FAISS index at build time (fast cold starts)
+RUN python -c "from rag_loader import ModularRAG; ModularRAG()"
+
+CMD ["python", "-u", "handler_modular.py"]

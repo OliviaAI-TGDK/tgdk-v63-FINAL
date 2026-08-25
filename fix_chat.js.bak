@@ -1,0 +1,118 @@
+// fix_chat.js v3.6 - ALL secrets via /api/config, no hardcoding
+let CONFIG = {
+  GOOGLE_CLIENT_ID: "",
+  SUPPORT_EMAIL: "acquisitions@tgdk.io",
+  API_BASE: "",
+  SITE_URL: "https://tgdk.io",
+  VERSION: "v3.5-aurora",
+  FEATURES: {}
+};
+let currentUser = null;
+
+// Load config first
+async function loadConfig(){
+  try {
+    const res = await fetch('/api/config');
+    if(res.ok){
+      CONFIG = await res.json();
+      console.log('[Config] Loaded ALL secrets status:', CONFIG.FEATURES);
+      // Expose globally for other scripts
+      window.GOOGLE_CLIENT_ID = CONFIG.GOOGLE_CLIENT_ID;
+      window.SUPPORT_EMAIL = CONFIG.SUPPORT_EMAIL;
+      window.API_BASE = CONFIG.API_BASE || "";
+      window.SITE_URL = CONFIG.SITE_URL;
+    }
+  } catch(e){
+    console.warn('[Config] Failed to load /api/config, using window fallbacks', e);
+    CONFIG.GOOGLE_CLIENT_ID = window.GOOGLE_CLIENT_ID || "540122284105-lh3kck411ese5ie2uae9onso1l04l3pa.apps.googleusercontent.com";
+    CONFIG.API_BASE = window.API_BASE || "";
+  }
+  initGoogle();
+}
+
+const GOOGLE_CLIENT_ID = () => CONFIG.GOOGLE_CLIENT_ID || window.GOOGLE_CLIENT_ID || "";
+const API_BASE = () => CONFIG.API_BASE || window.API_BASE || "";
+
+window.onload = async () => {
+  await loadConfig();
+  // Load Google Identity Services if not loaded
+  if (!document.querySelector('script[src*="accounts.google.com/gsi/client"]')) {
+    const s = document.createElement('script');
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true; s.defer = true;
+    s.onload = initGoogle;
+    document.head.appendChild(s);
+  }
+  try {
+    const saved = localStorage.getItem("tgdk_user");
+    if(saved) currentUser = JSON.parse(saved);
+  } catch {}
+};
+
+function initGoogle(){
+  if (typeof google === 'undefined') return;
+  const cid = GOOGLE_CLIENT_ID();
+  if (!cid || !cid.includes(".apps.googleusercontent")) {
+    const btn = document.getElementById("g_id_signin");
+    if(btn) btn.style.display = "none";
+    return;
+  }
+  try {
+    google.accounts.id.initialize({ client_id: cid, callback: handleGoogleResponse, auto_select: false });
+    const gid = document.getElementById("g_id_signin");
+    if(gid){
+      google.accounts.id.renderButton(gid, { theme: "outline", size: "large", width: 320, text: "continue_with" });
+    }
+  } catch(e){ console.warn('[Google]', e); }
+}
+
+async function handleGoogleResponse(response) {
+  try {
+    const res = await fetch(`${API_BASE()}/api/auth/google`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ id_token: response.credential })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Login failed");
+    loginSuccess(data);
+  } catch (e) {
+    console.error(e);
+    try {
+      const payload = JSON.parse(atob(response.credential.split('.')[1]));
+      loginSuccess({email: payload.email, name: payload.name, picture: payload.picture, api_key: 'tgdk_sk_'+Math.random().toString(36).slice(2), provider: 'google-local'});
+    } catch { alert("Sign in failed. Try email login below."); }
+  }
+}
+
+function loginSuccess(user) {
+  currentUser = user;
+  localStorage.setItem("tgdk_user", JSON.stringify(user));
+  if(user.api_key) localStorage.setItem("tgdk_api_key", user.api_key);
+  const acctBtn = document.getElementById('acctBtn');
+  if(acctBtn) acctBtn.textContent = (user.name||user.email||'W')[0].toUpperCase();
+  const aName = document.getElementById('aName');
+  if(aName) aName.textContent = user.name || user.email;
+  const aEmail = document.getElementById('aEmail');
+  if(aEmail) aEmail.textContent = user.email;
+  console.log('[Auth] Logged in as', user.email);
+}
+
+async function indexEntireRepo(){
+  try {
+    const res = await fetch(`${API_BASE()}/api/rag/reindex`, {method: 'POST'});
+    const j = await res.json();
+    console.log('[RAG] Reindexed entire repo:', j);
+    alert(`RAG reindexed ${j.count||'entire'} docs - BFM ready`);
+  } catch(e){ console.warn('[RAG] reindex failed', e); }
+}
+
+(function(){
+  const chatIn = document.getElementById('chatIn');
+  if(chatIn){
+    chatIn.addEventListener('keydown', e=>{
+      if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); document.getElementById('sendBtn')?.click(); }
+    });
+  }
+  console.log('[fix_chat v3.6] BFM entire repo + ALL secrets via /api/config');
+})();

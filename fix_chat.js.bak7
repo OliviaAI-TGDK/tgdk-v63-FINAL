@@ -1,0 +1,60 @@
+// fix_chat.js v8.0 - Minimal, no math exposure, CapCut editor support
+let CONFIG = {GOOGLE_CLIENT_ID: "", SUPPORT_EMAIL: "acquisitions@tgdk.io"};
+let currentUser = null;
+
+async function loadConfig(){
+  try {
+    const res = await fetch('/api/config');
+    if(res.ok){
+      CONFIG = await res.json();
+      window.GOOGLE_CLIENT_ID = CONFIG.GOOGLE_CLIENT_ID;
+    }
+  } catch(e){}
+  initGoogle();
+}
+
+window.onload = async () => {
+  await loadConfig();
+  if (!document.querySelector('script[src*="accounts.google.com/gsi/client"]')) {
+    const s = document.createElement('script');
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true; s.defer = true;
+    s.onload = initGoogle;
+    document.head.appendChild(s);
+  }
+  try {
+    const saved = localStorage.getItem("tgdk_user");
+    if(saved) currentUser = JSON.parse(saved);
+  } catch {}
+};
+
+function initGoogle(){
+  if (typeof google === 'undefined') return;
+  const cid = CONFIG.GOOGLE_CLIENT_ID;
+  if (!cid || !cid.includes(".apps.googleusercontent")) return;
+  try {
+    google.accounts.id.initialize({ client_id: cid, callback: handleGoogleResponse, auto_select: false });
+    const gid = document.getElementById("g_id_signin");
+    if(gid) google.accounts.id.renderButton(gid, { theme: "outline", size: "large", width: 320 });
+  } catch(e){}
+}
+
+async function handleGoogleResponse(response) {
+  try {
+    const res = await fetch(`/api/auth/google`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ id_token: response.credential })});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Login failed");
+    loginSuccess(data);
+  } catch (e) {
+    try {
+      const payload = JSON.parse(atob(response.credential.split('.')[1]));
+      loginSuccess({email: payload.email, name: payload.name, picture: payload.picture, api_key: 'tgdk_sk_'+Math.random().toString(36).slice(2), provider: 'google-local'});
+    } catch { console.error('Auth failed'); }
+  }
+}
+
+function loginSuccess(user) {
+  currentUser = user;
+  localStorage.setItem("tgdk_user", JSON.stringify(user));
+  if(user.api_key) localStorage.setItem("tgdk_api_key", user.api_key);
+}

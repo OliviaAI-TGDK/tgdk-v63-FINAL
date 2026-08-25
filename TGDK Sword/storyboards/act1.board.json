@@ -1,0 +1,24 @@
+{
+  "act": 1,
+  "board": "act1.board.json",
+  "beats": [
+    {
+      "frame": 1,
+      "hosts": ["467202890880-01", "467202890880-02"],
+      "aggressor": "camera overhead push",
+      "prompt": "Harrier directly overhead, 4 nozzles lit, tactical HUD, RAG pinned pilot"
+    },
+    {
+      "frame": 2,
+      "hosts": ["467202890880-02"],
+      "aggressor": "vector_yaw 15deg",
+      "prompt": "Harrier transitioning, plume distortion, world_bible storm light"
+    },
+    {
+      "frame": 3,
+      "hosts": ["467202890880-01", "467202890880-02"],
+      "aggressor": "afterburner_bloom",
+      "prompt": "Wide, Harrier clearing deck Dead-End"
+    }
+  ]
+}

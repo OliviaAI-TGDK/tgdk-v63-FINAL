@@ -1,0 +1,123 @@
+import os, json, glob, faiss, time, uuid, asyncio
+import numpy as np, torch
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+from typing import List, Optional
+import uvicorn
+
+app = FastAPI(title="OliviaAI BFM")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+docs, index, embed_model = [], None, None
+
+def load_rag():
+    global docs, index, embed_model
+    print("Loading RAG for streaming...")
+    from sentence_transformers import SentenceTransformer
+    embed_model = SentenceTransformer("all-MiniLM-L6-v2", device="cpu")
+    if os.path.exists("./oliviaai_vector_db/docs.json"):
+        docs = json.load(open("./oliviaai_vector_db/docs.json"))
+    else:
+        for f in glob.glob("train*.jsonl")[:5]:
+            try:
+                with open(f) as fd:
+                    for line in fd:
+                        try:
+                            j=json.loads(line)
+                            docs.append(j.get("text") or j.get("output") or str(j))
+                        except: pass
+            except: pass
+    if not docs: docs = ["OliviaAI BFM - no docs yet"]
+    embs = embed_model.encode(docs[:1000])
+    index = faiss.IndexFlatL2(embs.shape[1])
+    index.add(np.array(embs))
+    print(f"RAG ready: {len(docs)}")
+
+load_rag()
+
+@app.get("/health")
+def health(): return {"status":"ok", "docs": len(docs), "streaming": True}
+
+@app.get("/")
+def root(): return {"model":"oliviaai-bfm", "endpoints": ["/v1/chat/completions", "/health"], "streaming": "?stream=true"}
+
+class Msg(BaseModel):
+    role: str
+    content: str
+
+class ChatReq(BaseModel):
+    model: Optional[str] = "oliviaai-bfm"
+    messages: List[Msg]
+    temperature: Optional[float] = 0.7
+    max_tokens: Optional[int] = 256
+    stream: Optional[bool] = False
+
+def get_context(user_q):
+    try:
+        q_emb = embed_model.encode([user_q])
+        _, idx = index.search(np.array(q_emb), 3)
+        retrieved = [docs[i] for i in idx[0] if i < len(docs)]
+        return retrieved
+    except:
+        return docs[:2]
+
+async def stream_generator(answer, model_name):
+    # Stream word by word like OpenAI
+    chunk_id = f"chatcmpl-{uuid.uuid4().hex[:8]}"
+    for word in answer.split():
+        chunk = {
+            "id": chunk_id,
+            "object": "chat.completion.chunk",
+            "created": int(time.time()),
+            "model": model_name,
+            "choices": [{"index":0, "delta":{"content": word+" "}, "finish_reason": None}]
+        }
+        yield f"data: {json.dumps(chunk)}\n\n"
+        await asyncio.sleep(0.03) # typing effect
+    # final
+    final = {
+        "id": chunk_id,
+        "object": "chat.completion.chunk",
+        "created": int(time.time()),
+        "model": model_name,
+        "choices": [{"index":0, "delta":{}, "finish_reason":"stop"}]
+    }
+    yield f"data: {json.dumps(final)}\n\n"
+    yield "data: [DONE]\n\n"
+
+@app.post("/v1/chat/completions")
+async def chat_completions(req: ChatReq):
+    user_q = req.messages[-1].content if req.messages else "hello"
+    retrieved = get_context(user_q)
+
+    # Build answer (CPU RAG now, real 24B later)
+    answer = f"[OliviaAI BFM CPU]\nBased on {len(retrieved)} retrieved chunks, answering: {user_q}\n\nContext: {' | '.join(retrieved[:1])[:400]}"
+
+    if os.path.exists("./oliviaai_qlora_4bit_merged"):
+        try:
+            from transformers import AutoTokenizer, AutoModelForCausalLM
+            tok = AutoTokenizer.from_pretrained("./oliviaai_qlora_4bit_merged")
+            mdl = AutoModelForCausalLM.from_pretrained("./oliviaai_qlora_4bit_merged", device_map="cpu", low_cpu_mem_usage=True)
+            prompt = f"Context: {' '.join(retrieved)}\nQ: {user_q}\nA:"
+            inputs = tok(prompt, return_tensors="pt")
+            out = mdl.generate(**inputs, max_new_tokens=req.max_tokens)
+            answer = tok.decode(out[0], skip_special_tokens=True).split("A:")[-1].strip()
+        except Exception as e:
+            print(f"LLM fail {e}")
+
+    if req.stream:
+        return StreamingResponse(stream_generator(answer, req.model), media_type="text/event-stream")
+
+    return {
+        "id": f"chatcmpl-{uuid.uuid4().hex[:8]}",
+        "object": "chat.completion",
+        "created": int(time.time()),
+        "model": req.model,
+        "choices": [{"index":0,"message":{"role":"assistant","content": answer},"finish_reason":"stop"}],
+        "usage": {"prompt_tokens": len(user_q), "completion_tokens": len(answer), "total_tokens": len(user_q)+len(answer)}
+    }
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT","8080")))

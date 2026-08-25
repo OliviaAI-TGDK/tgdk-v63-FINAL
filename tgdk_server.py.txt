@@ -1,0 +1,99 @@
+import os, re, secrets
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Optional, List
+import stripe
+from fastapi import FastAPI, Header, HTTPException, Depends
+from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel
+import aiosqlite, httpx
+
+STRIPE_SECRET_KEY=os.getenv("STRIPE_SECRET_KEY","")
+SUPERUSER_CODE=os.getenv("SUPERUSER_CODE","BFE-TGDK-022ST")
+DB_PATH=os.getenv("DB_PATH","./tgdk.db")
+RUNPOD_POD_URL=os.getenv("RUNPOD_POD_URL","").rstrip("/") or os.getenv("GPU_BACKEND","").rstrip("/")
+RUNPOD_ENDPOINT_ID=os.getenv("RUNPOD_ENDPOINT_ID","")
+RUNPOD_API_KEY=os.getenv("RUNPOD_API_KEY","")
+
+if STRIPE_SECRET_KEY: stripe.api_key=STRIPE_SECRET_KEY
+
+app=FastAPI(title="OliviaAI BFM Gateway - TGDK.io", version="4.0-serverless-large")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+
+async def init_db():
+ async with aiosqlite.connect(DB_PATH) as db:
+  await db.execute("CREATE TABLE IF NOT EXISTS users (api_key TEXT PRIMARY KEY, email TEXT NOT NULL, tokens INTEGER DEFAULT 10, superuser BOOLEAN DEFAULT 0, created_at TEXT NOT NULL)")
+  await db.execute("CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp TEXT NOT NULL, api_key TEXT NOT NULL, prompt_tokens INTEGER DEFAULT 0, completion_tokens INTEGER DEFAULT 0, total_tokens INTEGER DEFAULT 0, model TEXT DEFAULT 'olivia-bfm-large', endpoint TEXT DEFAULT '/v1/chat/completions')")
+  await db.commit()
+  async with db.execute("SELECT 1 FROM users WHERE api_key=?", (SUPERUSER_CODE,)) as cur:
+   row=await cur.fetchone()
+  if not row:
+   await db.execute("INSERT INTO users (api_key, email, tokens, superuser, created_at) VALUES (?,?,?,?,?)", (SUPERUSER_CODE, "superuser@tgdk.io", 999999, 1, datetime.now(timezone.utc).isoformat()))
+   await db.commit()
+
+@app.on_event("startup")
+async def on_startup(): await init_db()
+
+def estimate_tokens(t): return max(1,len(t)//4)
+
+async def get_user_by_key(api_key):
+ if api_key==SUPERUSER_CODE: return {"api_key":api_key,"email":"superuser@tgdk.io","tokens":999999,"superuser":1}
+ async with aiosqlite.connect(DB_PATH) as db:
+  db.row_factory=aiosqlite.Row
+  async with db.execute("SELECT * FROM users WHERE api_key=?", (api_key,)) as cur:
+   r=await cur.fetchone()
+   return dict(r) if r else None
+
+async def require_api_key(x_api_key: Optional[str]=Header(None), authorization: Optional[str]=Header(None)):
+ key=x_api_key.strip() if x_api_key else (authorization[7:].strip() if authorization and authorization.lower().startswith("bearer ") else None)
+ if not key: raise HTTPException(401,"Missing X-API-Key")
+ u=await get_user_by_key(key)
+ if not u: raise HTTPException(401,"Invalid API key")
+ return u
+
+class GenerateKeyReq(BaseModel): email: str
+class ChatMessage(BaseModel): role: str; content: str
+class ChatReq(BaseModel): model: str="olivia-bfm-large"; messages: List[ChatMessage]; temperature: float=0.7; max_tokens: int=512
+
+@app.get("/health")
+@app.get("/api/health")
+async def health():
+ mode="none"
+ status={}
+ if RUNPOD_ENDPOINT_ID: mode="serverless"; status={"endpoint_id":RUNPOD_ENDPOINT_ID,"type":"scales to 0 - $0 idle"}
+ elif RUNPOD_POD_URL: mode="pod"; status={"url":RUNPOD_POD_URL}
+ return {"status":"ok","version":"4.0-serverless","mode":mode,"gpu":status,"timestamp":datetime.now(timezone.utc).isoformat()}
+
+@app.post("/api/auth/generate-key")
+async def generate_key(req: GenerateKeyReq):
+ if not re.match(r"[^@]+@[^@]+\.[^@]+", req.email): raise HTTPException(400,"Invalid email")
+ new_key=f"tgdk_live_{secrets.token_urlsafe(32)}"
+ async with aiosqlite.connect(DB_PATH) as db:
+  await db.execute("INSERT INTO users (api_key, email, tokens, created_at) VALUES (?,?,?,?)", (new_key, req.email.lower(), 10, datetime.now(timezone.utc).isoformat()))
+  await db.commit()
+ return {"api_key":new_key,"email":req.email,"tokens":10}
+
+@app.post("/v1/chat/completions")
+async def chat(req: ChatReq, user=Depends(require_api_key)):
+ prompt_tokens=sum(estimate_tokens(m.content) for m in req.messages)
+ if not user.get("superuser") and user.get("tokens",0) < prompt_tokens: raise HTTPException(402,"Insufficient tokens")
+ # If no GPU configured, return mock but keep site alive (for $0 mode)
+ if not (RUNPOD_ENDPOINT_ID and RUNPOD_API_KEY) and not RUNPOD_POD_URL:
+  return JSONResponse({"id":"chatcmpl-mock","object":"chat.completion","model":req.model,"choices":[{"message":{"role":"assistant","content":f"[DEV MODE - no GPU yet - add RUNPOD_ENDPOINT_ID] You said: {req.messages[-1].content[:200]}"},"finish_reason":"stop","index":0}],"usage":{"prompt_tokens":prompt_tokens,"completion_tokens":10,"total_tokens":prompt_tokens+10}})
+ # Real GPU call would go here
+ try:
+  if RUNPOD_ENDPOINT_ID and RUNPOD_API_KEY:
+   url=f"https://api.runpod.ai/v2/{RUNPOD_ENDPOINT_ID}/runsync"; headers={"Authorization":f"Bearer {RUNPOD_API_KEY}","Content-Type":"application/json"}; payload={"input":{"messages":[m.dict() for m in req.messages],"temperature":req.temperature,"max_tokens":req.max_tokens}}
+   async with httpx.AsyncClient(timeout=120) as c: r=await c.post(url,json=payload,headers=headers); r.raise_for_status(); data=r.json(); out=data.get("output",data)
+  else:
+   url=f"{RUNPOD_POD_URL}/v1/chat/completions"
+   async with httpx.AsyncClient(timeout=120) as c: r=await c.post(url,json={"model":req.model,"messages":[m.dict() for m in req.messages],"temperature":req.temperature,"max_tokens":req.max_tokens}); r.raise_for_status(); out=r.json()
+ except Exception as e: raise HTTPException(500,f"GPU error: {e}")
+ text=out["choices"][0]["message"]["content"] if "choices" in out else str(out)
+ comp=estimate_tokens(text); total=prompt_tokens+comp
+ async with aiosqlite.connect(DB_PATH) as db:
+  await db.execute("INSERT INTO usage (timestamp, api_key, prompt_tokens, completion_tokens, total_tokens, model, endpoint) VALUES (?,?,?,?,?,?,?)", (datetime.now(timezone.utc).isoformat(), user["api_key"], prompt_tokens, comp, total, req.model, "/v1/chat/completions"))
+  if not user.get("superuser"): await db.execute("UPDATE users SET tokens=tokens-? WHERE api_key=?", (total, user["api_key"]))
+  await db.commit()
+ return {"id":"chatcmpl-bfm-large","object":"chat.completion","model":req.model,"choices":[{"message":{"role":"assistant","content":text},"finish_reason":"stop","index":0}],"usage":{"prompt_tokens":prompt_tokens,"completion_tokens":comp,"total_tokens":total}}

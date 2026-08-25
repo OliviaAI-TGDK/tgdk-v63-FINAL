@@ -1,0 +1,104 @@
+app = "tgdk-io"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[build.args]
+  MIRRORBLADE_VERSION = "2.2.0"
+  VPN_CONFIG = "wireguard"
+
+[deploy]
+  strategy = "rolling"
+  max_unavailable = 0.5  # Zero-downtime for critical treatment updates
+
+[processes]
+  app = "sh -c 'uvicorn server:app --host 0.0.0.0 --port ${PORT}'"
+  mirrorblade-proxy = "python mirrorblade.py"
+  mirrorblade = "python3 /app/mirrorblade.py"
+  lua = "lua /app/mirrorblade.lua"
+  vpn = "wg-quick up wg0"
+
+[[services]]
+  internal_port = 8080
+  protocol = "tcp"
+  processes = ["app", "mirrorblade-proxy"]
+
+  [[services.ports]]
+    handlers = ["http"]
+    port = 80
+    force_https = true  # Redirect to TLS
+
+  [[services.ports]]
+    handlers = ["tls", "http"]
+    port = 443
+
+[[services.http_checks]]
+  path = "/mirrorblade/health"
+  interval = 5000
+  timeout = 1000
+  grace_period = 3000
+  method = "GET"
+  [services.http_checks.headers]
+    X-Mirrorblade-Key = "REDACTED"
+
+[[services]]
+  internal_port = 51820  # WireGuard default
+  protocol = "udp"
+  processes = ["vpn"]
+
+  [[services.ports]]
+    handlers = ["vpn"]
+    port = 51820
+
+  [[services.tcp_checks]]
+    interval = 10000
+    timeout = 2000
+    grace_period = 5000
+
+[[mounts]]
+  source = "mirrorblade_config"
+  destination = "/etc/mirrorblade"
+
+
+[env]
+  PORT = "8080"
+  MIRRORBLADE_CONFIG_PATH = "/etc/mirrorblade/mirrorblade.toml"
+  MIRRORBLADE_ENDPOINT = "/treatment/payload"
+  VPN_PEERS = "10"
+  PAYLOAD_ENCRYPTION_KEY = "REDACTED"
+  TREATMENT_DB_URL = "postgres://tgdk:REDACTED@db.internal:5432/infectious_disease"
+  LOG_LEVEL = "black"  # Minimal logging for OPSEC
+
+[[vm]]
+  cpu_kind = "shared"  # ✅ Supported
+  cpus = 2  # Reduce to 2 CPUs (shared doesn't support >2)
+  memory = "2gb"
+  kernel_modules = ["wireguard"]
+  processes = ["app", "vpn", "mirrorblade"]
+
+  [vm.kernel]
+    modules = ["wireguard"]
+
+  [vm.ephemeral_storage]
+    size_gb = 10
+    type = "tmpfs"
+
+[mirrorblade]
+  reverse_proxy = true
+  obfuscate_payloads = true
+  rate_limit = "1000req/s"
+
+[vpn]
+  private_key = "REDACTED"
+  allowed_ips = ["10.8.0.0/24"]
+  dns = ["1.1.1.1", "8.8.8.8"]
+
+[[services]]
+  internal_port = 51820
+  protocol = "udp"
+  processes = ["vpn"]
+
+  [[services.ports]]
+    handlers = ["vpn"]
+    port = 51820
+

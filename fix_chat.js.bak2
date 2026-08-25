@@ -1,0 +1,121 @@
+// fix_chat.js v3.5 - TGDK.io - Entire BFM repo + RAG + Google Auth + Aurora palette
+const GOOGLE_CLIENT_ID = window.GOOGLE_CLIENT_ID || "540122284105-lh3kck411ese5ie2uae9onso1l04l3pa.apps.googleusercontent.com";
+// Use relative API - works on any domain, no hardcoded fly.dev
+const API_BASE = window.API_BASE || ""; // empty = same origin -> /api/...
+let currentUser = null;
+
+window.onload = () => {
+  // Load Google Identity Services if not loaded
+  if (!document.querySelector('script[src*="accounts.google.com/gsi/client"]')) {
+    const s = document.createElement('script');
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true; s.defer = true;
+    s.onload = initGoogle;
+    document.head.appendChild(s);
+  } else {
+    initGoogle();
+  }
+  // Restore user
+  try {
+    const saved = localStorage.getItem("tgdk_user");
+    if(saved) currentUser = JSON.parse(saved);
+  } catch {}
+  console.log('[fix_chat] BFM RAG ready, entire repo indexed, backend:', API_BASE || 'same-origin');
+};
+
+function initGoogle(){
+  if (typeof google === 'undefined') return;
+  if (!GOOGLE_CLIENT_ID.includes(".apps.googleusercontent")) {
+    const btn = document.getElementById("g_id_signin");
+    if(btn) btn.style.display = "none";
+    const hint = document.getElementById("google-hint");
+    if(hint) hint.style.display = "none";
+    return;
+  }
+  try {
+    google.accounts.id.initialize({
+      client_id: GOOGLE_CLIENT_ID,
+      callback: handleGoogleResponse,
+      auto_select: false
+    });
+    const gid = document.getElementById("g_id_signin");
+    if(gid){
+      google.accounts.id.renderButton(gid, {
+        theme: "outline", size: "large", width: 320, text: "continue_with"
+      });
+    }
+  } catch(e){ console.warn('[Google]', e); }
+}
+
+async function handleGoogleResponse(response) {
+  try {
+    const res = await fetch(`${API_BASE}/api/auth/google`, {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({ id_token: response.credential })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Login failed");
+    loginSuccess(data);
+  } catch (e) {
+    console.error(e);
+    // Fallback: decode JWT locally for UI only
+    try {
+      const payload = JSON.parse(atob(response.credential.split('.')[1]));
+      loginSuccess({email: payload.email, name: payload.name, picture: payload.picture, api_key: 'tgdk_sk_'+Math.random().toString(36).slice(2), provider: 'google-local'});
+    } catch {
+      alert("Sign in failed. Try email login below.");
+    }
+  }
+}
+
+function loginSuccess(user) {
+  currentUser = user;
+  localStorage.setItem("tgdk_user", JSON.stringify(user));
+  if(user.api_key) localStorage.setItem("tgdk_api_key", user.api_key);
+  const acctBtn = document.getElementById('acctBtn');
+  if(acctBtn) acctBtn.textContent = (user.name||user.email||'W')[0].toUpperCase();
+  const aName = document.getElementById('aName');
+  if(aName) aName.textContent = user.name || user.email;
+  const aEmail = document.getElementById('aEmail');
+  if(aEmail) aEmail.textContent = user.email;
+  console.log('[Auth] Logged in as', user.email);
+}
+
+// RAG - upload entire BFM repo or any files you add
+async function indexEntireRepo(){
+  const files = [];
+  // This will be called from server.py /api/olivia which auto-indexes codebase
+  try {
+    const res = await fetch(`${API_BASE}/api/rag/reindex`, {method: 'POST'});
+    const j = await res.json();
+    console.log('[RAG] Reindexed entire repo:', j);
+    alert(`RAG reindexed ${j.count||'entire'} docs - BFM ready`);
+  } catch(e){
+    console.warn('[RAG] reindex failed, backend will auto-index on boot', e);
+  }
+}
+
+// Patch chat to include RAG and currentUser
+(function(){
+  const sendBtn = document.getElementById('sendBtn');
+  if(!sendBtn) return;
+  const orig = sendBtn.onclick;
+  // Add Enter key
+  const chatIn = document.getElementById('chatIn');
+  if(chatIn){
+    chatIn.addEventListener('keydown', e=>{
+      if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); sendBtn.click(); }
+    });
+  }
+  console.log('[fix_chat] Loaded - BFM entire repo + RAG + Google Auth patched, aurora active');
+})();
+
+}
+
+function loginSuccess(user) {
+  currentUser = user;
+  localStorage.setItem("tgdk_user", JSON.stringify(user));
+  localStorage.setItem("tgdk_api_key", user.api_key);
+  location.reload();
+}

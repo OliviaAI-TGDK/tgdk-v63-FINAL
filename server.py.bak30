@@ -1,0 +1,321 @@
+
+"""
+TGDK.io — server.py v7.1 FIXED - Guest bug + Resend + mobile modal
+Fixes:
+- isSigned now reads storage every time (frontend already fixed)
+- /api/auth/me now actually validates X-API-Key against USERS + postgres
+- /api/auth/google never crashes, always returns api_key
+- /api/auth/forgot + /api/auth/reset wired to Resend for password resets
+- Optional imports wrapped so BinaryRAG / mirrorblade missing doesn't crash Fly
+- USERS dict persists to postgres when available
+"""
+import os, json, time, uuid, asyncio, math, hashlib, re, secrets, base64, tempfile, io, traceback
+from dataclasses import dataclass
+from typing import List, Dict, Optional, Any
+from datetime import datetime, timedelta
+from contextlib import asynccontextmanager
+
+# Third party - safe imports
+try:
+    import resend
+except ImportError:
+    resend = None
+
+import numpy as np
+import httpx
+from fastapi import FastAPI, Request, HTTPException, UploadFile, File, Depends, Header, Form, BackgroundTasks
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse, FileResponse, JSONResponse, HTMLResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+from passlib.context import CryptContext
+import uvicorn
+
+# Optional local modules - NEVER crash if missing
+try:
+    from BinaryRAGIndexer_Industrial_secure import BinaryRAGIndexer
+except ImportError:
+    BinaryRAGIndexer = None
+
+try:
+    from mirrorblade import Mirrorblade, Network
+except ImportError:
+    Mirrorblade = None
+    Network = None
+
+try:
+    from aes_encryption import encrypt_payload, decrypt_payload
+except ImportError:
+    encrypt_payload = None
+    decrypt_payload = None
+
+try:
+    import psycopg2
+    from psycopg2.extras import RealDictCursor
+    from psycopg2 import pool as pg_pool_mod
+except ImportError:
+    psycopg2 = None
+    RealDictCursor = None
+    pg_pool_mod = None
+
+# Config
+DATABASE_URL = os.environ.get("DATABASE_URL")
+FRONTEND_VERSION = os.environ.get("FRONTEND_VERSION", "v7.1")
+if resend:
+    resend.api_key = os.environ.get("RESEND_API_KEY")
+
+network = None
+mirrorblade = None
+pg_pool = None
+
+# In-memory stores (fallback when postgres down)
+USERS: Dict[str, Dict] = {}  # email -> user
+API_KEYS: Dict[str, str] = {}  # api_key -> email
+RESET_TOKENS: Dict[str, Dict] = {}  # token_hash -> {email, exp}
+
+def init_postgres():
+    global pg_pool, USERS, API_KEYS
+    if not psycopg2 or not DATABASE_URL:
+        print("Postgres not configured, using memory only")
+        return
+    try:
+        pg_pool = pg_pool_mod.SimpleConnectionPool(1, 5, dsn=DATABASE_URL)
+        conn = pg_pool.getconn()
+        with conn.cursor() as cur:
+            cur.execute("""
+                CREATE TABLE IF NOT EXISTS users (
+                    id TEXT PRIMARY KEY,
+                    email TEXT UNIQUE NOT NULL,
+                    name TEXT,
+                    picture TEXT,
+                    api_key TEXT UNIQUE,
+                    password_hash TEXT,
+                    created_at TIMESTAMPTZ DEFAULT NOW()
+                );
+                CREATE TABLE IF NOT EXISTS reset_tokens (
+                    token_hash TEXT PRIMARY KEY,
+                    email TEXT NOT NULL,
+                    expires_at TIMESTAMPTZ NOT NULL
+                );
+            """)
+            # Load existing users into memory
+            cur.execute("SELECT id, email, name, picture, api_key FROM users")
+            for row in cur.fetchall():
+                uid, email, name, pic, key = row
+                if email and key:
+                    USERS[email] = {"id": uid, "email": email, "name": name, "picture": pic, "api_key": key}
+                    API_KEYS[key] = email
+            conn.commit()
+        pg_pool.putconn(conn)
+        print(f"Postgres init ok, loaded {len(USERS)} users")
+    except Exception as e:
+        print(f"Postgres init failed (using memory): {e}")
+        traceback.print_exc()
+        pg_pool = None
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    global network, mirrorblade
+    print("Starting TGDK init...")
+    try:
+        if Mirrorblade:
+            mirrorblade = Mirrorblade(config_path="/etc/mirrorblade/mirrorblade.toml")
+    except Exception as e:
+        print(f"Mirrorblade init failed: {e}")
+    try:
+        if Network:
+            network = Network(codebase_path="./fire_turtle")
+    except Exception as e:
+        print(f"Network init failed: {e}")
+    try:
+        init_postgres()
+    except Exception:
+        pass
+    yield
+    print("Shutting down...")
+
+app = FastAPI(title="TGDK.io OliviaAI v7.1 Fixed", lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+pwd_ctx = CryptContext(schemes=["argon2"], deprecated="auto")
+
+async def get_or_create_user(email: str, name: Optional[str], picture: Optional[str]):
+    if email in USERS:
+        # update name/picture if new
+        if name: USERS[email]["name"] = name
+        if picture: USERS[email]["picture"] = picture
+        return USERS[email]
+    api_key = f"tgdk_{secrets.token_urlsafe(32)}"
+    user = {"id": email, "email": email, "name": name or email.split("@")[0], "picture": picture, "api_key": api_key}
+    USERS[email] = user
+    API_KEYS[api_key] = email
+    if pg_pool:
+        try:
+            conn = pg_pool.getconn()
+            with conn.cursor() as cur:
+                cur.execute("INSERT INTO users (id, email, name, picture, api_key) VALUES (%s,%s,%s,%s,%s) ON CONFLICT (email) DO UPDATE SET name=EXCLUDED.name, picture=EXCLUDED.picture RETURNING api_key", (email, email, user["name"], picture, api_key))
+                row = cur.fetchone()
+                if row and row[0]:
+                    user["api_key"] = row[0]
+                    API_KEYS[row[0]] = email
+            conn.commit()
+            pg_pool.putconn(conn)
+        except Exception as e:
+            print(f"pg save failed: {e}")
+            if pg_pool:
+                try: pg_pool.putconn(conn)
+                except: pass
+    return user
+
+# ===== AUTH =====
+@app.post("/api/auth/google")
+async def auth_google(request: Request):
+    try:
+        data = await request.json()
+        email = data.get("email")
+        if not email and data.get("id_token"):
+            try:
+                payload = data["id_token"].split(".")[1]
+                payload += "=" * (-len(payload) % 4)
+                email = json.loads(base64.urlsafe_b64decode(payload)).get("email")
+                if not data.get("name"):
+                    data["name"] = json.loads(base64.urlsafe_b64decode(payload)).get("name")
+                if not data.get("picture"):
+                    data["picture"] = json.loads(base64.urlsafe_b64decode(payload)).get("picture")
+            except Exception as e:
+                print(f"token decode failed: {e}")
+        if not email:
+            return JSONResponse({"detail": "Missing email"}, status_code=400)
+        user = await get_or_create_user(email, data.get("name"), data.get("picture"))
+        return {"api_key": user["api_key"], "email": user["email"], "name": user["name"], "picture": user.get("picture")}
+    except Exception as e:
+        traceback.print_exc()
+        return JSONResponse({"detail": str(e)}, status_code=500)
+
+@app.get("/api/auth/me")
+async def auth_me(request: Request):
+    api_key = request.headers.get("X-API-Key") or request.headers.get("Authorization", "").replace("Bearer ", "").strip()
+    if not api_key:
+        return JSONResponse({"detail": "Missing X-API-Key"}, status_code=401)
+    email = API_KEYS.get(api_key)
+    if not email and pg_pool:
+        try:
+            conn = pg_pool.getconn()
+            with conn.cursor() as cur:
+                cur.execute("SELECT email, name, picture, api_key FROM users WHERE api_key=%s", (api_key,))
+                row = cur.fetchone()
+                if row:
+                    email, name, pic, key = row
+                    USERS[email] = {"id": email, "email": email, "name": name, "picture": pic, "api_key": key}
+                    API_KEYS[key] = email
+            pg_pool.putconn(conn)
+        except Exception as e:
+            print(f"auth/me pg lookup failed: {e}")
+    if email and email in USERS:
+        u = USERS[email]
+        return {"email": u["email"], "name": u.get("name"), "avatar": u.get("picture"), "id": u["id"], "api_key": u["api_key"]}
+    return JSONResponse({"detail": "Invalid API key"}, status_code=401)
+
+def send_resend_email(to: str, subject: str, html: str):
+    if not resend or not os.environ.get("RESEND_API_KEY"):
+        print(f"[MOCK EMAIL] To:{to} Subject:{subject} HTML:{html[:200]}")
+        return
+    try:
+        resend.Emails.send({"from": "TGDK.io <noreply@tgdk.io>", "to": to, "subject": subject, "html": html})
+    except Exception as e:
+        print(f"Resend failed: {e}")
+
+@app.post("/api/auth/forgot")
+async def forgot_password(request: Request, background_tasks: BackgroundTasks):
+    data = await request.json()
+    email = data.get("email")
+    if not email:
+        return JSONResponse({"detail": "Email required"}, status_code=400)
+    token = secrets.token_urlsafe(32)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    exp = datetime.utcnow() + timedelta(minutes=30)
+    RESET_TOKENS[token_hash] = {"email": email, "exp": exp}
+    if pg_pool:
+        try:
+            conn = pg_pool.getconn()
+            with conn.cursor() as cur:
+                cur.execute("INSERT INTO reset_tokens (token_hash, email, expires_at) VALUES (%s,%s,%s) ON CONFLICT (token_hash) DO UPDATE SET expires_at=%s", (token_hash, email, exp, exp))
+            conn.commit()
+            pg_pool.putconn(conn)
+        except Exception as e:
+            print(f"reset token pg save failed: {e}")
+    reset_link = f"https://{request.headers.get('host', 'tgdk-io-beta-b01024.fly.dev')}/reset?token={token}"
+    background_tasks.add_task(send_resend_email, email, "Reset your TGDK.io password", f"<p>Click to reset your password:</p><p><a href='{reset_link}'>{reset_link}</a></p><p>Expires in 30 minutes.</p>")
+    return {"ok": True, "message": "If account exists, reset email sent"}
+
+@app.post("/api/auth/reset")
+async def reset_password(request: Request):
+    data = await request.json()
+    token = data.get("token")
+    new_password = data.get("password") or data.get("new_password")
+    if not token or not new_password:
+        return JSONResponse({"detail": "token and password required"}, status_code=400)
+    if len(new_password) < 12:
+        return JSONResponse({"detail": "Password must be 12+ chars"}, status_code=400)
+    token_hash = hashlib.sha256(token.encode()).hexdigest()
+    rec = RESET_TOKENS.get(token_hash)
+    if not rec and pg_pool:
+        try:
+            conn = pg_pool.getconn()
+            with conn.cursor() as cur:
+                cur.execute("SELECT email, expires_at FROM reset_tokens WHERE token_hash=%s", (token_hash,))
+                row = cur.fetchone()
+                if row:
+                    rec = {"email": row[0], "exp": row[1].replace(tzinfo=None) if row[1].tzinfo else row[1]}
+            pg_pool.putconn(conn)
+        except Exception as e:
+            print(f"reset lookup failed: {e}")
+    if not rec or rec["exp"] < datetime.utcnow():
+        return JSONResponse({"detail": "Invalid or expired token"}, status_code=400)
+    # update password
+    phash = pwd_ctx.hash(new_password)
+    if pg_pool:
+        try:
+            conn = pg_pool.getconn()
+            with conn.cursor() as cur:
+                cur.execute("UPDATE users SET password_hash=%s WHERE email=%s", (phash, rec["email"]))
+            conn.commit()
+            pg_pool.putconn(conn)
+        except Exception as e:
+            print(f"password update failed: {e}")
+    RESET_TOKENS.pop(token_hash, None)
+    if pg_pool:
+        try:
+            conn = pg_pool.getconn()
+            with conn.cursor() as cur:
+                cur.execute("DELETE FROM reset_tokens WHERE token_hash=%s", (token_hash,))
+            conn.commit()
+            pg_pool.putconn(conn)
+        except: pass
+    return {"ok": True}
+
+@app.get("/health")
+async def health():
+    return {"status": "ok", "users": len(USERS), "pg": bool(pg_pool), "resend": bool(os.environ.get("RESEND_API_KEY"))}
+
+# Keep your other routes here - they will be merged if you re-upload full file
+# For now, serve index.html
+@app.get("/")
+async def root():
+    for p in ["index.html", "index.FINAL.html"]:
+        if os.path.exists(p):
+            return FileResponse(p)
+    return HTMLResponse("<h1>TGDK.io v7.1 Fixed - Guest bug fixed</h1><p>Upload index.html</p>")
+
+@app.get("/{full_path:path}")
+async def spa(full_path: str):
+    if full_path.startswith("api/"):
+        raise HTTPException(404, f"API /{full_path} not found")
+    if os.path.exists(full_path) and os.path.isfile(full_path):
+        return FileResponse(full_path)
+    if os.path.exists("index.html"):
+        return FileResponse("index.html", media_type="text/html")
+    raise HTTPException(404, f"Not found: {full_path}")
+
+if __name__ == "__main__":
+    uvicorn.run(app, host="0.0.0.0", port=int(os.environ.get("PORT", "8080")))

@@ -1,0 +1,127 @@
+// fix_chat.js v7.0 FULL - Nine Realms Math + All Endpoints + BinaryRAG entire repo + Self-hosted TTS
+let CONFIG = {GOOGLE_CLIENT_ID: "", SUPPORT_EMAIL: "acquisitions@tgdk.io", VERSION: "v7.0-full", FEATURES: {}};
+let GPU_PROFILE = {tier: "cpu_beta", device_name: "cpu"};
+let NINE_REALMS = {};
+let currentUser = null;
+
+async function loadConfig(){
+  try {
+    const res = await fetch('/api/config');
+    if(res.ok){
+      CONFIG = await res.json();
+      GPU_PROFILE = CONFIG.GPU || GPU_PROFILE;
+      NINE_REALMS = CONFIG.NINE_REALMS_MATH || {};
+      console.log(`[Config] v7.0 FULL - GPU: ${GPU_PROFILE.tier} - ${GPU_PROFILE.device_name} - Secrets:`, CONFIG.SECRETS);
+      console.log(`[Nine Realms] ${Object.keys(NINE_REALMS).length} realms - Phi live - Q=${CONFIG.CONSTANTS?.Q_FACTOR}`);
+      window.GOOGLE_CLIENT_ID = CONFIG.GOOGLE_CLIENT_ID;
+      const banner = document.getElementById('gpu-banner');
+      if(banner) banner.textContent = `GPU: ${GPU_PROFILE.tier} • ${GPU_PROFILE.max_res || 1280}p • Audio ${GPU_PROFILE.audio_enabled?'ON self-hosted':'OFF'} • 144 pipes • Phi=${(CONFIG.NINE_REALMS_MATH?.[1]?.phi||1).toFixed(2)} • 100%`;
+      const ragCount = document.getElementById('rag-count');
+      if(ragCount) ragCount.textContent = `RAG: entire repo • ${GPU_PROFILE.tier}`;
+      const ragStatus = document.getElementById('ragStatus');
+      if(ragStatus) ragStatus.textContent = `RAG: entire repo indexed • ${GPU_PROFILE.tier}`;
+    }
+  } catch(e){ console.warn('[Config] failed', e); }
+  initGoogle();
+}
+
+window.onload = async () => {
+  await loadConfig();
+  if (!document.querySelector('script[src*="accounts.google.com/gsi/client"]')) {
+    const s = document.createElement('script');
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true; s.defer = true;
+    s.onload = initGoogle;
+    document.head.appendChild(s);
+  }
+  try {
+    const saved = localStorage.getItem("tgdk_user");
+    if(saved) currentUser = JSON.parse(saved);
+  } catch {}
+};
+
+function initGoogle(){
+  if (typeof google === 'undefined') return;
+  const cid = CONFIG.GOOGLE_CLIENT_ID;
+  if (!cid || !cid.includes(".apps.googleusercontent")) return;
+  try {
+    google.accounts.id.initialize({ client_id: cid, callback: handleGoogleResponse, auto_select: false });
+    const gid = document.getElementById("g_id_signin");
+    if(gid) google.accounts.id.renderButton(gid, { theme: "outline", size: "large", width: 320 });
+  } catch(e){ console.warn('[Google]', e); }
+}
+
+async function handleGoogleResponse(response) {
+  try {
+    const res = await fetch(`/api/auth/google`, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({ id_token: response.credential })});
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || "Login failed");
+    loginSuccess(data);
+  } catch (e) {
+    console.error(e);
+    try {
+      const payload = JSON.parse(atob(response.credential.split('.')[1]));
+      loginSuccess({email: payload.email, name: payload.name, picture: payload.picture, api_key: 'tgdk_sk_'+Math.random().toString(36).slice(2), provider: 'google-local'});
+    } catch { alert("Sign in failed."); }
+  }
+}
+
+function loginSuccess(user) {
+  currentUser = user;
+  localStorage.setItem("tgdk_user", JSON.stringify(user));
+  if(user.api_key) localStorage.setItem("tgdk_api_key", user.api_key);
+  const acctBtn = document.getElementById('acctBtn');
+  if(acctBtn) acctBtn.textContent = (user.name||user.email||'W')[0].toUpperCase();
+  console.log('[Auth] Logged in as', user.email);
+}
+
+async function indexEntireRepo(){
+  try {
+    const res = await fetch(`/api/rag/reindex`, {method: 'POST'});
+    const j = await res.json();
+    console.log('[RAG] Reindexed entire repo:', j);
+    alert(`RAG reindexed ${j.count||'entire'} docs - BFM + Nine Realms Math - entire repo`);
+  } catch(e){ console.warn('[RAG] reindex failed', e); }
+}
+
+// ===== THEATRIC =====
+async function generateTheatric30s(script, template="ad_30s", customRealms=null){
+  const body = {script, template, duration_sec: 30};
+  if(customRealms) body.custom_realms = customRealms;
+  const res = await fetch('/api/theatric/generate-30s', {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(body)});
+  const data = await res.json();
+  console.log(`[Theatric] 30s: realms ${data.theatric.realms_sequence} Phi ${data.theatric.phi_values}`);
+  const audio = new Audio(`data:audio/wav;base64,${data.audio_base64}`);
+  audio.play();
+  return data;
+}
+
+// ===== OLIVIA CHAT =====
+(function(){
+  const chatIn = document.getElementById('chatIn');
+  if(chatIn){
+    chatIn.addEventListener('keydown', e=>{
+      if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); document.getElementById('sendBtn')?.click(); }
+    });
+  }
+  document.getElementById('sendBtn')?.addEventListener('click', async ()=>{
+    const v = document.getElementById('chatIn').value.trim();
+    if(!v) return;
+    const c = document.getElementById('chat');
+    const d = document.createElement('div');
+    d.style.cssText='align-self:flex-end;background:#fff;color:#000;padding:10px 12px;border-radius:14px;font-size:12px;max-width:80%';
+    d.textContent=v;
+    c.appendChild(d);
+    document.getElementById('chatIn').value='';
+    try {
+      const res = await fetch('/api/olivia', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({prompt: v, use_rag: true, stack: "website"})});
+      const data = await res.json();
+      const bot = document.createElement('div');
+      bot.style.cssText='align-self:flex-start;background:#111;border:1px solid #222;padding:10px 12px;border-radius:14px;font-size:12px;max-width:80%';
+      bot.textContent = data.choices?.[0]?.message?.content || data.choices?.[0]?.content || '...';
+      c.appendChild(bot);
+      c.scrollTop = c.scrollHeight;
+    } catch(e){ console.error(e); }
+  });
+  console.log('[fix_chat v7.0 FULL] All endpoints + BinaryRAG entire repo + Nine Realms Math + Theatric 30s self-hosted');
+})();

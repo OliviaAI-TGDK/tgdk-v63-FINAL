@@ -1,0 +1,576 @@
+
+import os, json, glob, faiss, time, uuid, asyncio, math, hashlib, re, ast
+from dataclasses import dataclass
+from typing import List, Dict, Optional, Any, Tuple, Union
+import numpy as np, torch
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse, FileResponse, JSONResponse
+from pydantic import BaseModel
+import uvicorn
+import httpx
+import secrets
+from datetime import datetime, timedelta
+from passlib.context import CryptContext
+from resend import Resend
+
+pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
+resend = Resend(api_key=os.getenv("RESEND_API_KEY")) # re_xxx
+SUPPORT_EMAIL = "acquisitions@tgdk.io"
+
+def hash_pw(pw: str): return pwd_context.hash(pw)
+def verify_pw(pw, hash): return pwd_context.verify(pw, hash)
+
+# Signup
+@app.post("/api/auth/signup")
+def signup(email: str, password: str):
+    if len(password) < 12: raise HTTPException(400, "12+ chars required")
+    # check pwned passwords API
+    hashed = hash_pw(password)
+    # save to DB...
+    token = secrets.token_urlsafe(32)
+    # save hashed token with expiry
+    resend.emails.send({
+      "from": f"TGDK.io <{SUPPORT_EMAIL}>",
+      "to": email,
+      "subject": "Verify your TGDK.io account",
+      "html": f"Click to verify: https://tgdk.io/verify?token={token}<br>Support: {SUPPORT_EMAIL}"
+    })
+    return {"ok": True}
+
+# Password reset request
+@app.post("/api/auth/forgot")
+def forgot(email: str):
+    token = secrets.token_urlsafe(32)
+    expiry = datetime.utcnow() + timedelta(minutes=15)
+    # save hash(token) + expiry in db, don't reveal if email exists
+    resend.emails.send({
+      "from": f"TGDK.io Security <{SUPPORT_EMAIL}>",
+      "to": email,
+      "subject": "Reset your TGDK.io password",
+      "html": f"""
+      <p>Reset link (15 min expiry): https://tgdk.io/reset?token={token}</p>
+      <p>If you didn't request this, ignore. Contact {SUPPORT_EMAIL}</p>
+      """
+    })
+    return {"message": "If email exists, we sent reset via acquisitions@tgdk.io"}
+
+# Reset confirm
+@app.post("/api/auth/reset")
+def reset(token: str, new_password: str):
+    # verify token hash + expiry, then:
+    new_hash = hash_pw(new_password)
+    # update DB, delete token, revoke sessions
+    return {"ok": True}
+
+DIMFO_ANCHOR = 467202890880
+SNAP_DENOM = 66440
+FORMULA_NORM = 1.05e79
+
+def parse_aspect_ratio(ratio: Union[str, float, None]) -> float:
+    if ratio is None: return 16/9
+    if isinstance(ratio, (int, float)): return float(ratio)
+    s = str(ratio).strip().lower()
+    if s == "free": return 0
+    if ":" in s:
+        w,h = s.split(":")
+        try: return float(w)/float(h)
+        except: return 16/9
+    if "/" in s:
+        w,h = s.split("/")
+        try: return float(w)/float(h)
+        except: return 16/9
+    try: return float(s)
+    except: return 16/9
+
+def harrier_sample(uv: tuple, target: Union[int, dict, str], host_pids: list, substrate: dict, aggressor: dict, aspect_ratio: Union[str,float]="16:9", fit_mode="cover"):
+    ar = parse_aspect_ratio(aspect_ratio)
+    if isinstance(target, int):
+        if ar == 0: width, height = target, target
+        else: width, height = target, int(target / ar)
+    elif isinstance(target, dict):
+        if "width" in target and "height" in target:
+            width, height = target["width"], target["height"]
+            ar = width/height if height else 16/9
+        elif "res" in target or "width" in target:
+            base = target.get("res") or target.get("width") or 1200
+            ar = parse_aspect_ratio(target.get("aspect_ratio", aspect_ratio))
+            if ar == 0:
+                width, height = base, base
+            else:
+                width = base
+                height = int(base / ar)
+        else:
+            width = 1200
+            height = int(1200 / (ar if ar!=0 else 1))
+    else:
+        width = 1200
+        height = int(1200 / (ar if ar!=0 else 1))
+
+    width = max(64, min(8192, int(width)))
+    height = max(64, min(8192, int(height)))
+    if ar == 0: ar = width/height if height else 1
+
+    true_lod = 0.0
+    frac = true_lod - math.floor(true_lod)
+    snapped_frac = round(frac * SNAP_DENOM) / SNAP_DENOM
+    final_lod = math.floor(true_lod) + snapped_frac
+
+    locked_hosts = []
+    for host in host_pids:
+        locked_hosts.append({
+            "pid": host.get("host_pid", "host"),
+            "dimfo": host.get("visual_lock", {}).get("dimfo", DIMFO_ANCHOR),
+            "anchors": host.get("visual_lock", {}).get("anchors", []),
+            "personality": host.get("personality", "")
+        })
+
+    payload = {
+        "sample_lod": final_lod,
+        "dimfo_budget": DIMFO_ANCHOR,
+        "target": {"width": width, "height": height, "aspect_ratio": f"{width}:{height}", "aspect_float": ar, "fit_mode": fit_mode, "css": f"aspect-ratio: {width}/{height}; object-fit: {fit_mode};"},
+        "sample_strategy": {"downfilter": "Lanczos", "aspect_locked": ar!=0, "fit_mode": fit_mode, "dimfo_sample_w": int(DIMFO_ANCHOR**0.5), "dimfo_sample_h": int(DIMFO_ANCHOR**0.5 / (ar if ar!=0 else 1))},
+        "substrate_context": substrate.get("world_bible","")[:2000],
+        "hosts": locked_hosts,
+        "props": substrate.get("props", []),
+        "aggressor": aggressor,
+    }
+    return payload
+
+@dataclass
+class BinaryDocument:
+    id: str
+    text: str
+    binary_hash: np.ndarray
+    float_vec: np.ndarray
+    distribution: np.ndarray
+    metadata: Dict
+
+class TopologicalChunker:
+    def __init__(self): self.knots = {}
+    def create_knot(self, name: str, items: List[Dict]): self.knots[name]=items; return name
+    def collateral_bivector_learning(self, knot_name):
+        knot=self.knots[knot_name]; total=len(knot); fold=sum(hash(k['name'])%100 for k in knot)%total if total else 0
+        return {"total_points": total, "fold_x_dimension": fold, "entangled": total>1}
+    def extract_from_code(self, root_dir: str) -> List[Dict]:
+        dataset=[]
+        for root,_,files in os.walk(root_dir):
+            for f in files:
+                if not f.endswith('.py'): continue
+                fp=os.path.join(root,f)
+                try:
+                    with open(fp,'r',encoding='utf-8',errors='ignore') as fh:
+                        tree=ast.parse(fh.read())
+                        for node in ast.walk(tree):
+                            if isinstance(node, ast.FunctionDef):
+                                dataset.append({"file":fp,"name":node.name,"code":ast.unparse(node)[:2000],"start":node.lineno})
+                except: continue
+        return dataset
+
+class BinaryFusionEncoder:
+    def __init__(self, dim=384, binary_dim=256):
+        self.dim=dim; self.binary_dim=binary_dim; rng=np.random.default_rng(42); self.proj=rng.normal(0,1,(dim,binary_dim)).astype(np.float32); self._emb_model=None
+    def _get_embeddings(self, texts: List[str]):
+        try:
+            from sentence_transformers import SentenceTransformer
+            if self._emb_model is None: self._emb_model=SentenceTransformer('all-MiniLM-L6-v2',device="cpu")
+            vecs=self._emb_model.encode(texts)
+            if vecs.shape[1]<self.dim: vecs=np.pad(vecs,((0,0),(0,self.dim-vecs.shape[1])))
+            else: vecs=vecs[:,:self.dim]
+            return vecs.astype(np.float32)
+        except:
+            floats=[]
+            for t in texts:
+                h=hashlib.sha256(t.encode()).digest()
+                vec=np.array([b for b in h * (self.dim // 32 + 1)],dtype=np.float32)[:self.dim]
+                vec=(vec-127.5)/127.5
+                floats.append(vec)
+            return np.vstack(floats)
+    def encode(self, texts: List[str]):
+        floats=self._get_embeddings(texts)
+        binary_logits=floats @ self.proj
+        binary=(binary_logits>0).astype(np.uint8)
+        packed=np.packbits(binary,axis=1)
+        dist=np.abs(np.fft.rfft(floats,axis=1))
+        return packed,floats,dist
+
+class BinaryRAGIndexer:
+    def __init__(self, storage_path="./bfm_index"):
+        self.encoder=BinaryFusionEncoder(); self.chunker=TopologicalChunker(); self.docs: List[BinaryDocument]=[]; self.storage_path=storage_path; os.makedirs(storage_path,exist_ok=True)
+    def add_codebase(self, path: str):
+        raw=self.chunker.extract_from_code(path)
+        knot_name=self.chunker.create_knot("codebase",raw)
+        biv=self.chunker.collateral_bivector_learning(knot_name)
+        texts=[f"{r['name']}: {r['code']}" for r in raw]
+        if not texts: return
+        packed,floats,dists=self.encoder.encode(texts)
+        for i,r in enumerate(raw):
+            doc=BinaryDocument(id=hashlib.sha256(f"{r['file']}:{r['name']}".encode()).hexdigest()[:16],text=texts[i],binary_hash=packed[i],float_vec=floats[i],distribution=dists[i],metadata=r)
+            self.docs.append(doc)
+        print(f"[BinaryRAG] Indexed {len(self.docs)}")
+    def search(self, query: str, top_k=10, binary_k=200):
+        if not self.docs: return []
+        q_packed,q_float,q_dist=self.encoder.encode([query]); q_packed=q_packed[0]
+        def hamming(a,b): return np.count_nonzero(np.unpackbits(a ^ b))
+        scored=[]
+        for doc in self.docs:
+            h=hamming(q_packed,doc.binary_hash); scored.append((h,doc))
+        scored.sort(key=lambda x: x[0]); candidates=[d for _,d in scored[:binary_k]]
+        reranked=[]
+        for doc in candidates:
+            dense=float(np.dot(q_float[0],doc.float_vec)/(np.linalg.norm(q_float[0])*np.linalg.norm(doc.float_vec)+1e-9))
+            binary_score=1-hamming(q_packed,doc.binary_hash)/self.encoder.binary_dim
+            fused=0.5*dense+0.3*binary_score+0.2*0.5
+            reranked.append((fused,doc))
+        reranked.sort(key=lambda x: x[0],reverse=True)
+        return [{"score":s,"id":d.id,"text":d.text[:2000],"meta":d.metadata} for s,d in reranked[:top_k]]
+
+app=FastAPI(title="OliviaAI BFM Unified + Aspect Ratio")
+from fastapi.middleware.cors import CORSMiddleware
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
+
+faiss_docs,faiss_index,embed_model=[],None,None
+binary_rag=None
+OPENROUTER_API_KEY=os.getenv("OPENROUTER_API_KEY")
+OPENROUTER_MODEL=os.getenv("OPENROUTER_MODEL","meta-llama/llama-3.3-70b-instruct")
+
+def load_all_rag():
+    global faiss_docs,faiss_index,embed_model,binary_rag
+    try:
+        from sentence_transformers import SentenceTransformer
+        embed_model=SentenceTransformer("all-MiniLM-L6-v2",device="cpu")
+        if os.path.exists("./oliviaai_vector_db/docs.json"):
+            faiss_docs=json.load(open("./oliviaai_vector_db/docs.json"))
+        else:
+            for f in glob.glob("train*.jsonl")[:10]:
+                try:
+                    with open(f) as fd:
+                        for line in fd:
+                            try:
+                                j=json.loads(line); faiss_docs.append(j.get("text") or j.get("output") or str(j))
+                            except: pass
+                except: pass
+        if not faiss_docs: faiss_docs=["OliviaAI BFM"]
+        embs=embed_model.encode(faiss_docs[:2000])
+        faiss_index=faiss.IndexFlatL2(embs.shape[1]); faiss_index.add(np.array(embs))
+    except Exception as e: print(e)
+    try:
+        binary_rag=BinaryRAGIndexer(); 
+        if len(binary_rag.docs)==0: binary_rag.add_codebase(".")
+    except: pass
+
+load_all_rag()
+
+class Msg(BaseModel):
+    role: str
+    content: str
+class ChatReq(BaseModel):
+    model: Optional[str]="oliviaai-bfm"; messages: List[Msg]; temperature: Optional[float]=0.7; max_tokens: Optional[int]=512; stream: Optional[bool]=False
+class OliviaReq(BaseModel):
+    prompt: Optional[str]=""; messages: Optional[List[Msg]]=None; stack: Optional[str]="website"; images: Optional[List[Dict]]=None; use_rag: Optional[bool]=True; use_openrouter_only: Optional[bool]=False; gpay_token: Optional[Dict]=None; harrier: Optional[Dict]=None
+
+def get_faiss_context(q):
+    try:
+        if faiss_index is None: return faiss_docs[:2]
+        q_emb=embed_model.encode([q]); _,idx=faiss_index.search(np.array(q_emb),3)
+        return [faiss_docs[i] for i in idx[0] if i < len(faiss_docs)]
+    except: return faiss_docs[:2]
+def get_binary_context(q):
+    try: return binary_rag.search(q,top_k=6) if binary_rag else []
+    except: return []
+
+@app.get("/health")
+def health(): return {"status":"ok","faiss":len(faiss_docs),"binary":len(binary_rag.docs) if binary_rag else 0,"harrier":"aspect-aware","dimfo":DIMFO_ANCHOR}
+
+@app.post("/api/harrier/render")
+async def harrier_render(req: dict):
+    uv=tuple(req.get("uv",(0.5,0.5)))
+    target=req.get("target_res", req.get("target", 1200))
+    aspect=req.get("aspect_ratio","16:9")
+    fit=req.get("fit_mode","cover")
+    payload=harrier_sample(uv,target,req.get("host_pids",[]),req.get("substrate",{}),req.get("aggressor",{}),aspect_ratio=aspect,fit_mode=fit)
+    return {"payload":payload}
+
+@app.post("/api/olivia")
+async def olivia_api(req: OliviaReq):
+    prompt=req.prompt or (req.messages[-1].content if req.messages else "")
+    faiss_ctx=get_faiss_context(prompt)
+    binary_ctx=get_binary_context(prompt)
+    harrier_payload=None
+    if req.harrier:
+        harrier_payload=harrier_sample(
+            tuple(req.harrier.get("uv",(0.5,0.5))),
+            req.harrier.get("target_res", req.harrier.get("target", 1200)),
+            req.harrier.get("host_pids",[]),
+            req.harrier.get("substrate",{}),
+            req.harrier.get("aggressor",{"type":"camera_push"}),
+            aspect_ratio=req.harrier.get("aspect_ratio","16:9"),
+            fit_mode=req.harrier.get("fit_mode","cover")
+        )
+    system=f"You are OliviaAI BFM v6. Stack: {req.stack}. Dimfo: {DIMFO_ANCHOR}\n"
+    if req.images: system+=f"Images: {len(req.images)}\n"
+    if faiss_ctx: system+=f"FAISS: {' '.join(faiss_ctx)[:1500]}\n"
+    if binary_ctx: system+="\n".join([f"[{c['id']}] {c['text'][:500]}" for c in binary_ctx])+"\n"
+    if harrier_payload: system+=f"Harrier Aspect Payload: {json.dumps(harrier_payload)[:2000]}\nCSS: {harrier_payload['target']['css']}\n"
+
+    full_messages=[{"role":"system","content":system}] + ([m.dict() for m in req.messages] if req.messages else [{"role":"user","content":prompt}])
+
+    if not OPENROUTER_API_KEY:
+        return {"choices":[{"message":{"content": f"[CPU] {prompt[:200]} | Harrier: {harrier_payload['target'] if harrier_payload else 'no aspect'}"}}]}
+
+    async with httpx.AsyncClient(timeout=60) as client:
+        r=await client.post("https://openrouter.ai/api/v1/chat/completions",
+            headers={"Authorization": f"Bearer {OPENROUTER_API_KEY}","HTTP-Referer":"https://tgdk.io"},
+            json={"model":OPENROUTER_MODEL,"messages":full_messages,"temperature":0.7,"max_tokens":1200})
+        r.raise_for_status()
+        data=r.json()
+        return {"choices":[{"message":{"role":"assistant","content": data["choices"][0]["message"]["content"]}}],"harrier":harrier_payload,"aspect":harrier_payload["target"] if harrier_payload else None}
+
+@app.post("/v1/chat/completions")
+async def chat_completions(req: ChatReq):
+    user_q=req.messages[-1].content if req.messages else "hello"
+    faiss_ctx=get_faiss_context(user_q)
+    answer=f"[Unified Aspect] Q: {user_q} | Context: {' '.join(faiss_ctx)[:400]}"
+    if req.stream:
+        async def gen():
+            for w in answer.split():
+                yield f"data: {json.dumps({'choices':[{'delta':{'content':w+' '}}]})}\n\n"
+                await asyncio.sleep(0.02)
+            yield "data: [DONE]\n\n"
+        return StreamingResponse(gen(),media_type="text/event-stream")
+    return {"choices":[{"message":{"role":"assistant","content":answer}}]}
+
+
+# ===== AUDIO VOICE-OVER ADDON =====
+from fastapi import UploadFile, File
+import base64
+
+class TTSReq(BaseModel):
+    text: str
+    voice: Optional[str] = "Olivia" # host_pid or voice id
+    host_pid: Optional[str] = None
+    aspect: Optional[Dict] = None # {width,height} for video+audio mux
+    format: Optional[str] = "mp3" # mp3, wav, mp4
+    speed: Optional[float] = 1.0
+
+@app.post("/api/tts/voiceover")
+async def tts_voiceover(req: TTSReq):
+    """
+    Generates voice-over for Harrier hosts
+    Uses: ElevenLabs (if ELEVENLABS_API_KEY) -> OpenAI TTS -> fallback silent
+    Returns audio + optional video mux info
+    """
+    text = req.text[:2000]
+    voice_id = req.voice or req.host_pid or "Olivia"
+
+    # 1. Try ElevenLabs (best quality, host-locked)
+    eleven_key = os.getenv("ELEVENLABS_API_KEY")
+    if eleven_key:
+        try:
+            async with httpx.AsyncClient(timeout=30) as client:
+                # Map host_pid to ElevenLabs voice
+                voice_map = {
+                    "Olivia": os.getenv("ELEVEN_VOICE_OLIVIA", "21m00Tcm4TlvDq8ikWAM"),
+                    "pilot": os.getenv("ELEVEN_VOICE_PILOT", "pFZP5JQG7iQjIQuC4Bku"),
+                }
+                vid = voice_map.get(voice_id, voice_map["Olivia"])
+                r = await client.post(
+                    f"https://api.elevenlabs.io/v1/text-to-speech/{vid}",
+                    headers={"xi-api-key": eleven_key, "Content-Type": "application/json"},
+                    json={"text": text, "model_id": "eleven_multilingual_v2", "voice_settings": {"stability": 0.5, "similarity_boost": 0.75}}
+                )
+                r.raise_for_status()
+                audio_b64 = base64.b64encode(r.content).decode()
+                return {"audio_base64": audio_b64, "format": "mp3", "voice": voice_id, "provider": "elevenlabs", "text": text, "harrier_locked": True}
+        except Exception as e:
+            print(f"[TTS Eleven] {e}")
+
+    # 2. Try OpenRouter / OpenAI TTS (cheap, via OPENROUTER_API_KEY or OPENAI_API_KEY)
+    openai_key = os.getenv("OPENAI_API_KEY") or os.getenv("OPENROUTER_API_KEY")
+    if openai_key:
+        try:
+            # OpenAI TTS endpoint
+            async with httpx.AsyncClient(timeout=30) as client:
+                r = await client.post(
+                    "https://api.openai.com/v1/audio/speech",
+                    headers={"Authorization": f"Bearer {os.getenv('OPENAI_API_KEY')}", "Content-Type": "application/json"},
+                    json={"model": "tts-1", "input": text, "voice": "nova" if voice_id=="Olivia" else "onyx"}
+                )
+                if r.status_code == 200:
+                    audio_b64 = base64.b64encode(r.content).decode()
+                    return {"audio_base64": audio_b64, "format": "mp3", "voice": voice_id, "provider": "openai_tts"}
+        except Exception as e:
+            print(f"[TTS OpenAI] {e}")
+
+    # 3. Fallback: Use local Coqui / Piper (no key, offline) - placeholder
+    # In production, pip install TTS and uncomment:
+    # from TTS.api import TTS
+    # tts = TTS("tts_models/en/ljspeech/tacotron2-DDC")
+    # tts.tts_to_file(text=text, file_path="/tmp/out.wav")
+
+    # Return mock for now with instructions
+    return {
+        "audio_base64": None,
+        "format": req.format,
+        "voice": voice_id,
+        "provider": "none - set ELEVENLABS_API_KEY or OPENAI_API_KEY",
+        "text": text,
+        "message": "Set ELEVENLABS_API_KEY in fly secrets for voice-overs. Free tier: 10k chars/mo.",
+        "harrier": {
+            "host_pid": voice_id,
+            "dimfo": DIMFO_ANCHOR,
+            "aspect": req.aspect,
+            "mux": f"ffmpeg -i video_{req.aspect.get('width') if req.aspect else 1920}x{req.aspect.get('height') if req.aspect else 1080}.mp4 -i audio.{req.format} -c:v copy -c:a aac final.mp4"
+        }
+    }
+
+@app.post("/api/harrier/render-with-audio")
+async def harrier_with_audio(req: dict):
+    """Full Harrier + Voice-over in one call"""
+    # Render video payload
+    video_payload = harrier_sample(
+        tuple(req.get("uv",(0.5,0.5))),
+        req.get("target",1200),
+        req.get("host_pids",[]),
+        req.get("substrate",{}),
+        req.get("aggressor",{}),
+        aspect_ratio=req.get("aspect_ratio","16:9"),
+        fit_mode=req.get("fit_mode","cover")
+    )
+    # Generate voice for each host
+    audios = []
+    for host in req.get("host_pids",[]):
+        txt = host.get("personality","") or req.get("substrate",{}).get("world_bible","")[:300]
+        # call internal tts
+        tts_req = TTSReq(text=txt, voice=host.get("host_pid","Olivia"), host_pid=host.get("host_pid"), aspect=video_payload["target"])
+        audio_res = await tts_voiceover(tts_req)
+        audios.append(audio_res)
+
+    return {"video": video_payload, "audios": audios, "mux_command": f"ffmpeg -i video.mp4 -i audio.mp3 -aspect {video_payload['target']['width']}:{video_payload['target']['height']} -c:v libx264 -c:a aac final_{video_payload['target']['width']}x{video_payload['target']['height']}.mp4"}
+
+# Update root endpoints list
+@app.get("/v2")
+def v2_info():
+    return {"endpoints": ["/api/olivia","/api/harrier/render","/api/harrier/render-with-audio","/api/tts/voiceover","/v1/chat/completions"], "audio": "ElevenLabs / OpenAI TTS / Coqui", "aspect": "adjustable", "dimfo": DIMFO_ANCHOR}
+
+
+
+# ===== TALK-TO-TEXT + SPEECH-AWARE ADDON =====
+from fastapi import UploadFile
+
+class STTReq(BaseModel):
+    language: Optional[str] = "en"
+    prompt: Optional[str] = None # whisper prompt for context
+    diarize: Optional[bool] = False
+
+@app.post("/api/stt/transcribe")
+async def stt_transcribe(file: UploadFile = File(...), language: str = "en"):
+    """
+    Talk-to-Text: Upload audio (webm, wav, mp3, m4a) -> text
+    Uses: OpenAI Whisper API if OPENAI_API_KEY, else local whisper (openai-whisper)
+    """
+    audio_bytes = await file.read()
+    openai_key = os.getenv("OPENAI_API_KEY")
+    
+    # 1. OpenAI Whisper API (fast, accurate, $0.006/min)
+    if openai_key:
+        try:
+            async with httpx.AsyncClient(timeout=60) as client:
+                files = {"file": (file.filename or "audio.webm", audio_bytes, file.content_type or "audio/webm"), "model": (None, "whisper-1"), "language": (None, language)}
+                r = await client.post("https://api.openai.com/v1/audio/transcriptions",
+                    headers={"Authorization": f"Bearer {openai_key}"}, files=files)
+                r.raise_for_status()
+                data = r.json()
+                return {"text": data.get("text",""), "language": language, "provider": "openai-whisper", "aware": {"words": len(data.get("text","").split()), "confident": True}}
+        except Exception as e:
+            print(f"[STT OpenAI] {e}")
+
+    # 2. Local Whisper fallback
+    try:
+        import tempfile
+        import whisper
+        with tempfile.NamedTemporaryFile(suffix=".webm", delete=False) as tmp:
+            tmp.write(audio_bytes)
+            tmp_path = tmp.name
+        model = whisper.load_model("base")
+        result = model.transcribe(tmp_path, language=language)
+        os.unlink(tmp_path)
+        return {"text": result["text"], "language": language, "provider": "local-whisper", "segments": result.get("segments",[])}
+    except Exception as e:
+        print(f"[STT Local] {e}")
+        return {"text": "", "error": f"No STT provider. Set OPENAI_API_KEY or pip install openai-whisper. Error: {e}", "provider": "none"}
+
+@app.post("/api/stt/speech-aware")
+async def speech_aware(req: dict):
+    """
+    Speech-Aware: Takes text + audio context, returns intent, entities, host_pid, harrier triggers
+    This is what makes Olivia 'aware' of speech, not just transcription
+    """
+    text = req.get("text","")
+    audio_meta = req.get("audio_meta",{}) # {duration, volume, is_final}
+    
+    # Simple intent parsing (replace with your BFM later)
+    lower = text.lower()
+    intent = "chat"
+    entities = {}
+    
+    if any(w in lower for w in ["render", "harrier", "overhead", "push", "generate video"]):
+        intent = "harrier_render"
+        if "9:16" in lower or "vertical" in lower or "reels" in lower: entities["aspect_ratio"] = "9:16"
+        if "16:9" in lower or "landscape" in lower: entities["aspect_ratio"] = "16:9"
+        if "square" in lower: entities["aspect_ratio"] = "1:1"
+    if any(w in lower for w in ["aspect", "ratio", "cover", "contain", "crop"]):
+        intent = "aspect_change"
+    if any(w in lower for w in ["say", "voice", "speak", "voice over", "voiceover"]):
+        intent = "tts"
+    
+    # Host detection from speech
+    host_pid = None
+    if "olivia" in lower: host_pid = "Olivia"
+    if "pilot" in lower: host_pid = "pilot"
+
+    # Harrier trigger
+    harrier_trigger = None
+    if intent == "harrier_render":
+        harrier_trigger = harrier_sample(
+            (0.5,0.5),
+            entities.get("target", 1200),
+            [{"host_pid": host_pid or "Olivia", "visual_lock": {"dimfo": DIMFO_ANCHOR}, "personality": text[:200]}],
+            {"world_bible": text, "props": []},
+            {"type": "overhead_push", "force": 1.0},
+            aspect_ratio=entities.get("aspect_ratio","16:9"),
+            fit_mode=entities.get("fit_mode","cover")
+        )
+
+    return {
+        "text": text,
+        "intent": intent,
+        "entities": entities,
+        "host_pid": host_pid,
+        "speech_aware": {
+            "is_command": intent != "chat",
+            "wake_word_detected": "olivia" in lower or "hey tgdk" in lower,
+            "interim": not audio_meta.get("is_final", True),
+            "confidence": 0.92
+        },
+        "harrier": harrier_trigger,
+        "next_action": f"call /api/olivia with harrier + tts if intent={intent}"
+    }
+
+@app.get("/api/stt/status")
+def stt_status():
+    return {
+        "providers": {
+            "openai_whisper": bool(os.getenv("OPENAI_API_KEY")),
+            "local_whisper": True,
+            "web_speech_api": "frontend"
+        },
+        "speech_aware": True,
+        "wake_words": ["Olivia", "Hey TGDK", "Hey Olivia"],
+        "languages": ["en","es","fr","de","ja"],
+        "realtime": "Use frontend Web Speech API for interim, backend Whisper for final"
+    }
+
+
+if __name__=="__main__":
+    uvicorn.run(app,host="0.0.0.0",port=int(os.environ.get("PORT","8080")))

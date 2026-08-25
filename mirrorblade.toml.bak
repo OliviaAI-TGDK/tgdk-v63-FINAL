@@ -1,0 +1,43 @@
+[payload]
+  max_size_bytes = 1024  # Max payload size before shrinking
+  shrink_threshold = 0.8  # Shrink if payload > 80% of max_size
+  encryption_key = "${PAYLOAD_ENCRYPTION_KEY}"  # Injected via Fly.io secrets
+
+[intel]
+  targets = ["system_metadata", "network_traffic", "user_activity"]
+  compression = "zlib"  # or "lzma", "brotli"
+
+[distribution]
+  cost_per_payload = 0.01  # Cost in credits per payload
+  ai_agents = [
+    { endpoint = "https://ai-agent-1.example.com/buy", api_key = "${AI_AGENT_1_KEY}" },
+    { endpoint = "https://ai-agent-2.example.com/buy", api_key = "${AI_AGENT_2_KEY}" }
+  ]
+
+[recursion]
+  max_depth = 5  # Max recursive payload depth
+  lua_script = "/path/to/mirrorblade.lua"  # Path to Lua script for recursion
+
+# --- VPN Configuration (WireGuard) ---
+[vpn]
+  enabled = true
+  type = "wireguard"
+  port = 51820
+  private_key = "${VPN_PRIVATE_KEY}"
+  address = "10.8.0.1/24"
+  peers = [
+    { public_key = "${PEER_1_PUBLIC_KEY}", allowed_ips = "10.8.0.2/32" },
+    { public_key = "${PEER_2_PUBLIC_KEY}", allowed_ips = "10.8.0.3/32" }
+  ]
+
+# --- Payload Distribution Over VPN ---
+[distribution]
+  cost_per_payload = 0.01
+  ai_agents = [
+    { endpoint = "http://10.8.0.2:8000/buy", api_key = "${AI_AGENT_1_KEY}" },
+    { endpoint = "http://10.8.0.3:8000/buy", api_key = "${AI_AGENT_2_KEY}" }
+  ]
+
+[recursion]
+  max_depth = 5
+  lua_script = "/app/mirrorblade.lua"

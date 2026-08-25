@@ -1,0 +1,18 @@
+{
+  "host_pid": "467202890880-02",
+  "name": "Harrier Jet - Dead-End",
+  "file": "harrier_jet_01.host.json",
+  "archetype": "VTOL Aircraft - Host",
+  "personality": {
+    "traits": ["heavy", "loud", "loyal"],
+    "behavior": "holds hover even in gust"
+  },
+  "visual_lock": {
+    "dimfo": 467202890880,
+    "harrier_technique": "LOD0 1:1",
+    "anchors": ["nose 07", "soot on nozzles"]
+  },
+  "physics_profile": {
+    "aggressor_response": "vector thrust, realistic plume expansion"
+  }
+}

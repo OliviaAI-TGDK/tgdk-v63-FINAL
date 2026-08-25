@@ -1,0 +1,57 @@
+# Use Python 3.11 slim as the base image
+FROM python:3.11-slim
+
+# Install system dependencies
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    wireguard \
+    wireguard-tools \
+    iptables \
+    lua5.4 \
+    git \
+    curl \
+    ffmpeg \
+    libsndfile1 \
+    libopenblas-dev \
+    libssl-dev \
+    openvpn \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+# Install Python dependencies first (better layer caching)
+COPY requirements.txt .
+RUN pip install --no-cache-dir --upgrade pip && \
+    pip install --no-cache-dir -r requirements.txt
+
+# Copy core python files
+COPY mirrorblade.py .
+COPY mirrorblade.lua .
+COPY server.py .
+
+# Explicitly copy frontend assets (guaranteed even if .dockerignore excludes)
+COPY index.html ./index.html
+COPY fix_chat.js ./fix_chat.js
+COPY logo.jpg ./logo.jpg
+
+# Copy default config to safe place
+COPY mirrorblade.toml /app/default_mirrorblade.toml
+
+# Copy rest of app
+COPY . .
+
+# Verify frontend assets
+RUN ls -lh /app/index.html /app/fix_chat.js /app/logo.jpg && \
+    chmod 644 /app/index.html /app/fix_chat.js /app/logo.jpg
+
+ENV PORT=8080 \
+    PYTHONUNBUFFERED=1 \
+    SUPPORT_EMAIL=acquisitions@tgdk.io
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
+    CMD curl -f http://localhost:8080/health || exit 1
+
+EXPOSE 8080
+
+RUN printf '#!/bin/sh\nset -e\nmkdir -p /etc/mirrorblade\nif [ ! -f "/etc/mirrorblade/mirrorblade.toml" ]; then\n  cp /app/default_mirrorblade.toml /etc/mirrorblade/mirrorblade.toml\nfi\nls -lh /app/*.html /app/*.js /app/*.jpg 2>&1 | head -n 20\nexec uvicorn server:app --host 0.0.0.0 --port 8080 --workers 1\n' > /entrypoint.sh && chmod +x /entrypoint.sh
+
+CMD ["/entrypoint.sh"]

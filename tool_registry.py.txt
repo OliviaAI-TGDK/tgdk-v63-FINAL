@@ -1,0 +1,74 @@
+"""
+tool_registry.py - Olivia can dynamically import and use any toolkit file you add
+e.g. quantum_sdk_toolkit.py, jd4.py, OliviaAI-SO/*.py
+"""
+import importlib.util
+import os
+from pathlib import Path
+import inspect
+from typing import Dict, List, Any
+
+TOOL_REPOS = os.getenv("RAG_REPOS", "./,./OliviaAI-SO").split(",")
+
+class ToolRegistry:
+    def __init__(self):
+        self.tools = {}  # name -> callable
+        self.modules = {}  # path -> module
+        self.scan()
+
+    def scan(self):
+        print("[TOOLS] Scanning for toolkits...")
+        for repo in TOOL_REPOS:
+            rp = Path(repo.strip())
+            if not rp.exists():
+                continue
+            for pyfile in rp.rglob("*.py"):
+                if any(x in str(pyfile) for x in ["__pycache__", ".git", "rag_", "handler", "BFM_large", "tgdk_server"]):
+                    continue
+                if pyfile.name in ["quantum_sdk_toolkit.py", "jd4.py"] or "toolkit" in pyfile.name or "tools" in pyfile.name:
+                    self.load_module(pyfile)
+
+    def load_module(self, path: Path):
+        try:
+            spec = importlib.util.spec_from_file_location(path.stem, path)
+            mod = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(mod)
+            self.modules[str(path)] = mod
+            # Register all public functions/classes
+            for name, obj in inspect.getmembers(mod):
+                if not name.startswith("_") and (inspect.isfunction(obj) or inspect.isclass(obj)):
+                    self.tools[f"{path.stem}.{name}"] = obj
+            print(f"[TOOLS] Loaded {path} -> {len([k for k in self.tools if path.stem in k])} tools")
+        except Exception as e:
+            print(f"[TOOLS] Failed to load {path}: {e}")
+
+    def list_tools(self) -> List[str]:
+        return list(self.tools.keys())
+
+    def get_tool(self, full_name: str):
+        return self.tools.get(full_name)
+
+    def get_context_for_llm(self) -> str:
+        # For injecting into system prompt so Olivia knows what tools exist
+        if not self.tools:
+            return "No external toolkits loaded."
+        lines = ["Available Toolkits (you can call these via code):"]
+        for path, mod in self.modules.items():
+            lines.append(f"\n- {path}:")
+            for name, obj in inspect.getmembers(mod):
+                if not name.startswith("_") and inspect.isfunction(obj):
+                    sig = ""
+                    try:
+                        sig = str(inspect.signature(obj))
+                    except:
+                        pass
+                    doc = (obj.__doc__ or "")[:200]
+                    lines.append(f"  * {name}{sig} - {doc}")
+        return "\n".join(lines)
+
+TOOLS = None
+def get_tools():
+    global TOOLS
+    if TOOLS is None:
+        TOOLS = ToolRegistry()
+    return TOOLS

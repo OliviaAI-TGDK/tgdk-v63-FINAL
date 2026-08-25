@@ -1,0 +1,94 @@
+# fly.toml for tgdk-satellite
+app = "tgdk-satellite"
+
+# ======================
+# Build Configuration
+# ======================
+[build]
+  dockerfile = "Dockerfile"
+  args = {
+    PYTHON_VERSION = "3.11-slim",
+    SHRINKWRAP_VERSION = "latest"
+  }
+
+# ======================
+# Deployment Configuration
+# ======================
+[deploy]
+  regions = ["iad", "ord", "sjc"]
+
+# ======================
+# Environment Variables (Non-Sensitive)
+# ======================
+[env]
+  FLY_REGION = "iad"
+  GOBLIN_PATH = ".goblin/goblin_mirrorblade/target/release/goblin_mirrorblade"
+  RATE_LIMIT = "100/minute"
+  AUTO_ROLL_SECRETS = "true"
+
+  # XEM (Symbol)
+  XEM_NETWORK = "testnet"
+  XEM_NODE_URL = "http://your-symbol-node:3000"
+  XEM_MOSAIC_CREATOR = "YourSymbolAddress"
+
+# ======================
+# Secrets (Sensitive)
+# ======================
+[secrets]
+  OLIVIA_AI_KEY = ""
+  EXPECTED_GOBLIN_HASH = ""
+  XEM_PRIVATE_KEY = ""
+  XEM_PUBLIC_KEY = ""
+  DATABASE_URL = ""
+
+[mounts]
+  source = "data"
+  destination = "/data"
+# ======================
+# HTTP Service Configuration (Port 8080)
+# ======================
+[[services]]
+  internal_port = 8080
+  protocol = "tcp"
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 2
+
+  # Health checks
+  [[services.healthchecks]]
+    grace_period = "30s"
+    interval = "10s"
+    method = "GET"
+    path = "/health"
+    port = 8080
+    timeout = "5s"
+
+  # HTTP ports
+  [[services.ports]]
+    handlers = ["http"]
+    port = 80
+
+  [[services.ports]]
+    handlers = ["tls", "http"]
+    port = 443
+
+  [services.tls]
+    alpn = ["h2", "http/1.1"]
+    certs = []
+
+# ======================
+# Fly.io Machine Configuration
+# ======================
+[vm]
+  size = "shared-cpu-2x"
+  memory = "8gb"
+  cpu_kind = "shared"
+  cpus = 4
+
+# ======================
+# Volumes for Persistent Storage
+# ======================
+[[volumes]]
+  name = "secrets_volume"
+  size = "1gb"
+  destination = "/data/secrets"

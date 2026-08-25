@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><script>window.Intl=window.Intl||{};Intl.t=function(s){return(Intl._locale&&Intl._locale[s])||s;};</script><!-- PLAYABLE_TOUCH_PATCH_V1 --><script>
+(function() {
+  if (window.__playableTouchPatchInstalled) return;
+  window.__playableTouchPatchInstalled = true;
+  var origAdd = EventTarget.prototype.addEventListener;
+  var blockedTypes = { touchstart: 1, touchmove: 1, wheel: 1 };
+  EventTarget.prototype.addEventListener = function(type, listener, options) {
+    if (blockedTypes[type]) {
+      if (options === undefined || options === null) {
+        options = { passive: true };
+      } else if (typeof options === 'boolean') {
+        options = { capture: options, passive: true };
+      } else {
+        options = Object.assign({}, options, { passive: true });
+      }
+    }
+    return origAdd.call(this, type, listener, options);
+  };
+})();
+</script><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TGDK.io - OliviaAI</title>
+<link rel="icon" href="/logo.jpg">
+<script src="https://pay.google.com/gp/p/js/pay.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:-apple-system,BlinkMacSystemFont,Inter,sans-serif;background:#000;color:#fff;min-height:100vh;display:flex;flex-direction:column}
+header{height:64px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;background:#000;z-index:20}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800} .brand img{width:30px;height:30px;border-radius:8px;background:#222}
+.nav-dropdown{position:relative;margin-left:20px} .nav-btn{font-family:monospace;font-size:11px;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#fff;cursor:pointer}
+.nav-menu{position:absolute;top:42px;left:0;min-width:280px;background:#111;border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:8px;display:none;z-index:50} .nav-menu.open{display:block}
+.nav-item{width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:0;background:transparent;color:rgba(255,255,255,0.7);font-family:monospace;font-size:11px;cursor:pointer;display:flex;justify-content:space-between} .nav-item:hover{background:rgba(255,255,255,0.08);color:#fff}
+.account-dropdown{position:relative} .account-btn{width:32px;height:32px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font-weight:800;cursor:pointer;overflow:hidden} .account-btn img{width:100%;height:100%;object-fit:cover}
+.account-menu{position:absolute;top:42px;right:0;min-width:240px;background:#111;border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:8px;display:none;z-index:50} .account-menu.open{display:block}
+main{max-width:1320px;margin:0 auto;padding:20px;flex:1;width:100%} .card{border:1px solid rgba(255,255,255,0.1);border-radius:20px;background:rgba(255,255,255,0.02);overflow:hidden}
+.builder-grid{display:grid;grid-template-columns:1fr 480px;height:calc(100vh - 140px)} @media(max-width:1100px){.builder-grid{grid-template-columns:1fr}}
+.chat-pane{display:flex;flex-direction:column;border-right:1px solid rgba(255,255,255,0.06)} .code-head-olivia{height:56px;display:flex;align-items:center;padding:0 20px;border-bottom:1px solid rgba(255,255,255,0.06);font-size:28px;font-weight:800;color:#fff}
+.chat-log{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:12px;align-items:center;justify-content:center} .chat-log.has-messages{justify-content:flex-start;align-items:stretch}
+.welcome-wrap{display:flex;flex-direction:column;align-items:center;gap:18px;width:100%;max-width:480px;margin:auto}
+.welcome-title{font-size:22px;font-weight:600} .welcome-sub{font-family:monospace;font-size:10px;letter-spacing:0.18em;opacity:0.35;text-transform:uppercase}
+.ideas{display:flex;flex-direction:column;gap:10px;width:100%} .idea-btn{width:100%;padding:14px 18px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);background:rgba(255,255,255,0.04);color:rgba(255,255,255,0.7);font-size:13.5px;cursor:pointer;text-align:center} .idea-btn:hover{background:rgba(255,255,255,0.08);color:#fff}
+.msg{max-width:88%;padding:12px 14px;border-radius:16px;font-size:13.5px;white-space:pre-wrap} .msg.user{align-self:flex-end;background:#fff;color:#000} .msg.assistant{align-self:flex-start;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08)}
+.input-row{display:flex;gap:8px;padding:12px 10px;border-top:1px solid rgba(255,255,255,0.06);align-items:center;overflow:visible} .chat-input{flex:1;background:#111;border:1px solid rgba(255,255,255,0.12);color:#fff;border-radius:999px;padding:12px 18px;outline:none;min-width:0}
+.send-btn{background:#fff;color:#000;border:0;border-radius:999px;padding:0 18px;height:40px;min-width:72px;font-weight:700;cursor:pointer;flex-shrink:0} .icon-btn{background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.12);border-radius:999px;width:40px;height:40px;min-width:40px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.stack-row{display:flex;gap:8px;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.06);flex-wrap:wrap} .stack-btn{font-family:monospace;font-size:10px;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:rgba(255,255,255,0.6);cursor:pointer} .stack-btn.active{background:#00FFC6;color:#000}
+.code-block{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px} .preview-media{width:100%;border-radius:12px;background:#111;border:1px solid rgba(255,255,255,0.08);aspect-ratio:var(--aspect,16/9);object-fit:var(--fit,cover)}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.75);backdrop-filter:blur(16px);display:none;align-items:center;justify-content:center;z-index:100} .modal-backdrop.open{display:flex}
+.modal{background:#111;border:1px solid rgba(255,255,255,0.12);border-radius:20px;padding:24px;width:92%;max-width:520px;max-height:90vh;overflow:auto}
+.modal h3{font-size:16px;margin-bottom:6px} .modal p{font-size:12px;color:rgba(255,255,255,0.5);margin-bottom:12px}
+.modal input,.modal select{width:100%;padding:11px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.12);background:#000;color:#fff;margin-bottom:10px}
+.gpay-btn{width:100%;height:48px;border-radius:999px;border:0;background:#fff;color:#000;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:8px;margin-top:8px}
+.domain-line{display:flex;justify-content:space-between;font-family:monospace;font-size:11px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06)}
+footer{border-top:1px solid rgba(255,255,255,0.06);padding:16px 20px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;font-family:monospace;font-size:10px;color:rgba(255,255,255,0.35)}
+footer a{color:rgba(255,255,255,0.5);text-decoration:none;cursor:pointer} footer a:hover{color:#fff;text-decoration:underline}
+.tos-body{font-size:12px;line-height:1.6;color:rgba(255,255,255,0.7);max-height:52vh;overflow:auto;padding:12px;background:#000;border:1px solid rgba(255,255,255,0.08);border-radius:12px;margin:12px 0;white-space:pre-wrap}
+.tos-check{display:flex;gap:10px;align-items:flex-start;margin:12px 0;font-size:11px;color:rgba(255,255,255,0.6)} 
+.billing-toggle{display:flex;background:#000;border:1px solid rgba(255,255,255,0.12);border-radius:999px;padding:4px;gap:4px;margin-bottom:12px} .billing-toggle button{flex:1;padding:8px;border-radius:999px;border:0;background:transparent;color:rgba(255,255,255,0.5);font-family:monospace;font-size:11px;cursor:pointer} .billing-toggle button.active{background:#fff;color:#000}
+.plan-card{border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:16px;background:rgba(255,255,255,0.02);cursor:pointer;margin-bottom:8px} .plan-card.active{border-color:#00FFC6;background:rgba(0,255,198,0.06)} .plan-card h4{font-size:13px;margin-bottom:4px} .plan-card p{font-size:11px;color:rgba(255,255,255,0.5)}
+.audio-bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:rgba(0,255,198,0.06);border:1px solid rgba(0,255,198,0.2);border-radius:999px;margin-top:8px} .download-bar{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap} .download-bar button{font-family:monospace;font-size:10px;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.15);background:rgba(255,255,255,0.06);color:#fff;cursor:pointer}
+.icon-btn.listening{border-color:#00FFC6;background:rgba(0,255,198,0.15)}
+</style>
+</head>
+<body>
+<header>
+<div style="display:flex;align-items:center"><div class="brand"><img src="/logo.jpg"><span>TGDK.io</span></div>
+<div class="nav-dropdown" id="navDropdown"><button class="nav-btn" id="navToggle"><span id="navCurrent">BUILDER</span> ▼</button>
+<div class="nav-menu" id="navMenu">
+<button class="nav-item" data-tab="builder">Builder</button>
+<button class="nav-item" data-tab="projects">Projects</button>
+<button class="nav-item" data-tab="repos">Repos</button>
+<button class="nav-item" data-tab="domains">Domains</button>
+<button class="nav-item" data-tab="dns">DNS</button>
+<div style="height:1px;background:rgba(255,255,255,0.08);margin:6px 0"></div>
+<button class="nav-item" id="menuNewDomain">+ Connect Domain</button>
+</div></div></div>
+<div style="display:flex;gap:12px;align-items:center">
+<div class="account-dropdown" id="accountDropdown">
+<button class="account-btn" id="signInBtn" style="background:#fff;color:#000;border:0;padding:0 18px;width:auto;height:36px;border-radius:999px;font-size:12px">Sign in</button>
+<div class="account-menu" id="accountMenu">
+<div style="padding:8px 12px;border-bottom:1px solid rgba(255,255,255,0.08);margin-bottom:6px"><div style="font-size:13px;font-weight:700" id="accountName">Guest</div><div style="font-family:monospace;font-size:10px;opacity:0.5" id="accountEmail">Not signed in</div></div>
+<button class="nav-item" data-tab="billing">Billing</button>
+<button class="nav-item" data-tab="account">Account Information</button>
+<button class="nav-item" id="signOutBtn">Sign out</button>
+</div>
+</div>
+</div>
+</header>
+<main>
+<div id="tab-builder" class="card builder-grid">
+<div class="chat-pane">
+<div class="code-head-olivia">OliviaAI</div>
+<div class="chat-log" id="chatLog">
+<div class="welcome-wrap" id="welcomeWrap">
+<div class="welcome-title">Welcome to TGDK.io</div>
+<div class="welcome-sub">JUST FOR YOU</div>
+<div class="ideas" id="ideasContainer"></div>
+</div>
+</div>
+<div class="input-row">
+<button class="icon-btn" id="uploadBtn" title="Upload"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
+<button class="icon-btn" id="micBtn" title="Talk to Text"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="white" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg></button>
+<input type="file" id="imageUpload" accept=".jpg,.jpeg,.png,.webp,video/mp4,video/webm" multiple style="display:none">
+<input class="chat-input" id="chatInput" placeholder="Ask anything...">
+<button class="send-btn" id="sendBtn">Send</button>
+</div>
+<div id="audioPlayback" style="padding:0 12px 8px;display:none"><div class="audio-bar"><span style="font-family:monospace;font-size:10px">VOICE-OVER</span><audio id="audioEl" controls style="height:28px"></audio><button id="closeAudio" style="background:transparent;border:0;color:#fff;cursor:pointer">✕</button></div></div>
+</div>
+<div class="code-pane">
+<div class="stack-row">
+<button class="stack-btn active" data-stack="website">Website</button>
+<button class="stack-btn" data-stack="webapp">Webapp</button>
+<button class="stack-btn" data-stack="nextjs">Next.js</button>
+<button class="stack-btn" data-stack="python-fastapi">FastAPI</button>
+<button class="stack-btn" data-stack="astro">Astro</button>
+<button class="stack-btn" data-stack="harrier" style="border-color:rgba(255,106,42,0.4);color:#ff6a2a">Harrier</button>
+</div>
+<div class="code-block" id="codeBlock">
+<div style="color:rgba(255,255,255,0.3);text-align:center;padding-top:40px;font-family:monospace;font-size:11px">Preview will appear here<br>Supports images & videos with aspect auto + downloads</div>
+<img id="previewImg" class="preview-media" style="display:none">
+<video id="previewVid" class="preview-media" style="display:none" controls></video>
+<div class="download-bar" id="dlBar" style="display:none">
+<button id="dlImageBtn">⬇ Download Image</button>
+<button id="dlVideoBtn">⬇ Download Video</button>
+</div>
+</div>
+</div>
+</div>
+
+<div id="tab-billing" class="card" style="display:none"><div style="padding:18px 22px;border-bottom:1px solid rgba(255,255,255,0.06);font-family:monospace;font-size:12px">BILLING — MONTHLY OR TOKENS • GOOGLE PAY ONLY</div><div style="padding:20px;max-width:520px">
+<div class="billing-toggle"><button id="billingMonthlyBtn" class="active">Monthly</button><button id="billingTokenBtn">Tokens</button></div>
+<div id="monthlyPlans">
+<div class="plan-card active" data-price="9"><h4>Starter — $9/mo</h4><p>100k tokens / mo • Hosting included • 1 domain free</p></div>
+<div class="plan-card" data-price="29"><h4>Pro — $29/mo</h4><p>1M tokens / mo • Unlimited projects • 3 domains free</p></div>
+<div class="plan-card" data-price="99"><h4>Scale — $99/mo</h4><p>5M tokens / mo • Priority BFM • Team</p></div>
+</div>
+<div id="tokenPlans" style="display:none">
+<div class="plan-card" data-price="5"><h4>5,000 tokens — $5</h4><p>Pay as you go • Never expires</p></div>
+<div class="plan-card active" data-price="20"><h4>25,000 tokens — $20</h4><p>Most popular • Bonus 5k</p></div>
+<div class="plan-card" data-price="100"><h4>150,000 tokens — $100</h4><p>Best value • Bonus 30k</p></div>
+</div>
+<button id="payBillingGpay" class="gpay-btn">Pay with Google Pay</button>
+</div></div>
+
+<div id="tab-projects" class="card" style="display:none"><div style="padding:18px 22px;border-bottom:1px solid rgba(255,255,255,0.06);font-family:monospace;font-size:12px">PROJECTS</div><div style="padding:20px;opacity:0.5;font-family:monospace;font-size:11px">No projects yet. Build in builder tab.</div></div>
+<div id="tab-repos" class="card" style="display:none"><div style="padding:18px 22px;border-bottom:1px solid rgba(255,255,255,0.06);font-family:monospace;font-size:12px">REPOS</div><div style="padding:20px;opacity:0.5;font-family:monospace;font-size:11px">Connect GitHub soon.</div></div>
+<div id="tab-domains" class="card" style="display:none"><div style="padding:18px 22px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;justify-content:space-between"><span style="font-family:monospace;font-size:12px">DOMAINS</span><button id="addDomainBtn" style="background:#fff;color:#000;border:0;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer">+ Connect Domain</button></div><div id="domainsList" style="padding:20px;opacity:0.5;font-family:monospace;font-size:11px">No domains yet.</div></div>
+
+<div id="tab-dns" class="card" style="display:none"><div style="padding:18px 22px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;justify-content:space-between;align-items:center"><span style="font-family:monospace;font-size:12px">DNS RECORDS — HOSTED BY TGDK.io</span><button id="addDnsBtn" style="background:#fff;color:#000;border:0;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer">+ Add Record</button></div>
+<div style="padding:12px">
+<div style="display:flex;gap:8px;margin-bottom:12px"><select id="dnsDomainSelect" style="flex:1;background:#000;color:#fff;border:1px solid rgba(255,255,255,0.12);border-radius:12px;padding:8px"><option value="">Select domain to manage DNS</option></select><button id="exportDnsBtn" style="background:transparent;border:1px solid rgba(255,255,255,0.12);border-radius:999px;padding:6px 12px;color:rgba(255,255,255,0.6);font-family:monospace;font-size:10px;cursor:pointer">Export Zone</button></div>
+<div id="dnsList" style="font-family:monospace;font-size:11px">
+<div style="display:grid;grid-template-columns:80px 1fr 1fr 80px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);opacity:0.4"><span>TYPE</span><span>NAME</span><span>VALUE</span><span></span></div>
+<div style="padding:20px;text-align:center;opacity:0.5">No DNS records yet. Add A, CNAME, TXT, MX.</div>
+</div>
+</div>
+<div style="padding:12px;background:rgba(0,255,198,0.04);border-top:1px solid rgba(255,255,255,0.06);font-family:monospace;font-size:9px;opacity:0.4">We host DNS as middleman • SSL auto • You own domain • Edit A, AAAA, CNAME, TXT, MX, NS • Changes propagate in ~60s</div>
+</div>
+
+<div id="tab-account" class="card" style="display:none"><div style="padding:18px 22px;border-bottom:1px solid rgba(255,255,255,0.06);font-family:monospace;font-size:12px">ACCOUNT INFORMATION</div><div style="padding:20px"><div style="font-size:13px">Signed in as <span id="accountDisplay">Guest</span></div><div style="font-family:monospace;font-size:10px;opacity:0.5;margin-top:6px">Massaponax, VA • OliviaAI BFM • TGDK.io</div></div></div>
+</main>
+
+<footer>
+<div>© 2026 TGDK.io • OliviaAI • Massaponax, VA</div>
+<div style="display:flex;gap:16px"><a id="openTosFooter">Terms of Service</a><a id="openPrivacyFooter">Privacy</a><a href="mailto:support@tgdk.io">Support</a></div>
+</footer>
+
+<div class="modal-backdrop" id="domainModal"><div class="modal">
+<h3>Connect Custom Domain</h3><p>We purchase from registrar as middleman. Fair overhead. SSL + hosting included. Google Pay.</p>
+<input id="domainInput" placeholder="yourdomain.com">
+<div id="domainPricing" style="background:#000;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:12px;margin-bottom:10px;display:none">
+<div class="domain-line"><span>Registrar cost</span><span id="priceRegistrar">$12.00</span></div>
+<div class="domain-line"><span>TGDK handling</span><span id="priceOverhead">$5.00</span></div>
+<div class="domain-line" style="font-weight:700;color:#fff;border-bottom:0"><span>Total / year</span><span id="priceTotal">$17.00</span></div>
+</div>
+<button id="payDomainGpay" class="gpay-btn">Pay with Google Pay</button>
+<button id="cancelDomain" style="width:100%;margin-top:8px;background:transparent;color:rgba(255,255,255,0.5);border:0;cursor:pointer;font-size:12px">Cancel</button>
+</div></div>
+
+<div class="modal-backdrop" id="tosModal"><div class="modal" style="max-width:640px">
+<h3>Terms of Service — TGDK.io / OliviaAI</h3><p>Last updated: May 12, 2026</p>
+<div class="tos-body">TGDK.io TERMS OF SERVICE
+
+1. OVERVIEW — Builder for websites, webapps, Harrier films. Hosting via Fly.io, domains via middleman, emails via TGDK hosting or Google Workspace resale.
+
+2. ACCOUNTS — 13+, you own api_key, 1000 free tokens to start.
+
+3. BILLING — Choose monthly subscription OR token packs. ALL payments via Google Pay only.
+- Monthly: $9/mo Starter (100k tokens), $29 Pro (1M), $99 Scale (5M). Hosting included, domains free per plan.
+- Tokens: $5 for 5k, $20 for 25k, $100 for 150k. Never expire.
+- Domains: Registrar cost (.com $12, .io $44, .ai $68) + $5 TGDK overhead/year. Billed via Google Pay. You own domain, we middleman DNS/SSL/hosting.
+- Emails: Starter $5/mo (5GB we host), Pro $8/mo, Business $15/mo. Billed monthly via Google Pay.
+- No refunds after domain registered or email provisioned beyond 24h.
+
+4. AI MODELS — OliviaAI BFM proprietary. Temp Llama 3.3 70B until dedicated host. Outputs not guaranteed.
+
+5. USER CONTENT — JPG/PNG/WEBP uploads allowed, you warrant ownership, max 10MB.
+
+6. HOSTING — Websites hosted by us (Fly). Uptime not guaranteed. We may suspend abuse.
+
+7. PRIVACY — Email, name, usage. No sale of data. Google Sign-In.
+
+8. PROHIBITED — No malware, spam, phishing, illegal.
+
+9. DISCLAIMER — As is, liability capped at fees paid last 3 months.
+
+10. LAW — Virginia, USA.
+
+By agreeing you accept billing via Google Pay, monthly or token, plus domain/email middleman model.</div>
+<div class="tos-check"><input type="checkbox" id="tosAgreeCheck"><label for="tosAgreeCheck">I agree to Terms of Service and Privacy Policy. I understand billing is via Google Pay, monthly OR tokens, and domains/emails are middleman with fair overhead.</label></div>
+<button id="acceptTosBtn" class="gpay-btn" style="opacity:0.4;pointer-events:none">I Agree — Continue</button>
+</div></div>
+
+
+<div class="modal-backdrop" id="privacyModal"><div class="modal" style="max-width:640px">
+<h3>Privacy Policy — TGDK.io / OliviaAI</h3><p>Last updated: May 12, 2026</p>
+<div class="tos-body">TGDK.io PRIVACY POLICY
+
+1. WHAT WE COLLECT — Email (via Google Sign-In), name, avatar, usage, domains, DNS records, billing via Google Pay tokens (no card stored by us), uploaded JPG/PNG/WEBP/MP4 (max 10MB), prompts.
+
+2. HOW WE USE — To provide builder (websites/webapps/Harrier), host your sites (Fly.io), middleman domains/DNS/SSL, voice-over TTS, STT speech-aware, aspect auto, downloads.
+
+3. DNS HOSTING — When you connect a domain, we host DNS as middleman. You own domain, we manage A, AAAA, CNAME, TXT, MX, NS records via our registrar API + Cloudflare/Fly. Records stored encrypted. You can export/delete anytime.
+
+4. DATA STORAGE — Domains, DNS records, projects, billing history stored encrypted. Images/videos stored for preview + download. Audio voice-over temp stored then deleted.
+
+5. NO SALE — We never sell data. Google Sign-In only for auth. Google Pay only for payments.
+
+6. RETENTION — Delete account → domains can transfer out, DNS records deleted in 30 days, projects deleted immediately, billing history kept 7 years per law.
+
+7. YOUR RIGHTS — Export DNS zone file, export projects, delete account, revoke Google access.
+
+8. CONTACT — privacy@tgdk.io, Massaponax, VA, USA.
+
+9. LAW — Virginia, USA. COPPA 13+.
+
+By using TGDK.io you agree to this policy plus Terms of Service.</div>
+<button id="acceptPrivacyBtn" class="gpay-btn">Close</button>
+</div></div>
+
+<div class="modal-backdrop" id="signinModal"><div class="modal" style="max-width:400px;text-align:center">
+<h3>Sign in to TGDK.io</h3><p>Continue with Google</p>
+<button id="googleSignInBtn" class="gpay-btn" style="background:#fff;color:#000"><img src="https://www.gstatic.com/images/branding/product/1x/gsa_512dp.png" style="width:20px;height:20px"> Continue with Google</button>
+<button id="cancelSignin" style="width:100%;margin-top:8px;background:transparent;color:rgba(255,255,255,0.5);border:0;cursor:pointer;font-size:12px">Cancel</button>
+</div></div>
+
+<script>
+(function(){
+let currentStack='website', uploadedImages=[], domains=[], hasAcceptedTos=localStorage.getItem('tgdk_tos_accepted')==='true', isSignedIn=localStorage.getItem('tgdk_signed_in')==='true', billingMode='monthly';
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+
+function updateSignInUI(){
+  const btn=$('#signInBtn');
+  if(isSignedIn){
+    const avatar=localStorage.getItem('tgdk_avatar')||'';
+    if(avatar){ btn.innerHTML='<img src="'+avatar+'" style="width:100%;height:100%;object-fit:cover">'; }
+    else { btn.textContent='W'; btn.style.background='#00FFC6'; btn.style.color='#000'; }
+    btn.style.width='36px'; btn.style.padding='0';
+    $('#accountName').textContent=localStorage.getItem('tgdk_name')||'Willow';
+    $('#accountEmail').textContent=localStorage.getItem('tgdk_email')||'willow@tgdk.io';
+    $('#accountDisplay').textContent=localStorage.getItem('tgdk_email')||'willow@tgdk.io';
+  } else {
+    btn.textContent='Sign in'; btn.style.width='auto'; btn.style.padding='0 18px'; btn.style.background='#fff'; btn.style.color='#000';
+    $('#accountName').textContent='Guest'; $('#accountEmail').textContent='Not signed in';
+  }
+}
+
+function getPool(){ if(uploadedImages.length>0) return 'images'; if(currentStack==='harrier') return 'harrier'; if(currentStack==='webapp') return 'webapp'; return 'website'; }
+function renderIdeas(){ const c=$('#ideasContainer'); if(!c) return; const pools={website:["Design minimal agency site","Create a fashion lookbook","Build a portfolio dark mode","Make a restaurant site with online reservations"],webapp:["Build a SaaS landing page with pricing","Build a todo app with auth","Create a CRM dashboard"],harrier:["Harrier overhead, 4 nozzles lit","AV-8B VTOL transition"],images:["Use my uploaded images as hero","Create gallery from my JPGs"]}; const pool=pools[getPool()]||pools.website; const sh=[...pool].sort(()=>0.5-Math.random()).slice(0,4); c.innerHTML=''; sh.forEach(idea=>{ const b=document.createElement('button'); b.className='idea-btn'; b.textContent=idea; b.addEventListener('click',()=>sendChat(idea)); c.appendChild(b); }); }
+function addMsg(role,text){ const w=document.getElementById('welcomeWrap'); if(w) w.style.display='none'; const log=document.getElementById('chatLog'); log.classList.add('has-messages'); const d=document.createElement('div'); d.className='msg '+role; d.textContent=text; log.appendChild(d); log.scrollTop=log.scrollHeight; }
+async function callOlivia(prompt){
+  const target = {width:1200,height:1200,aspect_ratio:'free'};
+  try{
+    const res = await fetch('/api/olivia',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({prompt, stack:currentStack, images:uploadedImages, messages:[{role:'user',content:prompt}], use_rag:true, harrier:{target, host_pids:[{host_pid:'Olivia',visual_lock:{dimfo:467202890880}}]}})});
+    const data = await res.json();
+    if(data.audio_base64){ $('#audioEl').src='data:audio/mp3;base64,'+data.audio_base64; $('#audioPlayback').style.display='block'; }
+    return data.choices?.[0]?.message?.content || data.text || 'Built.';
+  }catch(e){ return 'Backend /api/olivia not reachable — run server with OPENROUTER_API_KEY.'; }
+}
+async function sendChat(o){ const i=$('#chatInput'); let t=o||i.value.trim(); if(!t) return; if(!isSignedIn && !hasAcceptedTos){ showTos(); return; } addMsg('user',t); i.value=''; addMsg('assistant','Thinking...'); const reply=await callOlivia(t); const logs=document.querySelectorAll('.msg.assistant'); if(logs.length) logs[logs.length-1].textContent=reply; }
+
+// BUILDER dropdown - projects, repos, dns, domains
+$('#navToggle').addEventListener('click',e=>{ e.stopPropagation(); $('#navMenu').classList.toggle('open'); $('#accountMenu').classList.remove('open'); });
+document.addEventListener('click',e=>{ if(!$('#navDropdown').contains(e.target)) $('#navMenu').classList.remove('open'); if(!$('#accountDropdown').contains(e.target)) $('#accountMenu').classList.remove('open'); });
+$$('.nav-item[data-tab]').forEach(b=>b.addEventListener('click',()=>{ const t=b.dataset.tab; $('#navCurrent').textContent=t.toUpperCase(); ['builder','projects','repos','domains','dns','billing','account'].forEach(id=>{ const el=document.getElementById('tab-'+id); if(el) el.style.display='none'; }); const target=document.getElementById('tab-'+t); if(target) target.style.display=(t==='builder'?'grid':'block'); $('#navMenu').classList.remove('open'); $('#accountMenu').classList.remove('open'); }));
+
+// Sign in -> Google Sign In -> avatar -> billing/account
+$('#signInBtn').addEventListener('click',e=>{
+  e.stopPropagation();
+  if(!isSignedIn){ $('#signinModal').classList.add('open'); }
+  else { $('#accountMenu').classList.toggle('open'); $('#navMenu').classList.remove('open'); }
+});
+$('#googleSignInBtn').addEventListener('click',()=>{
+  if(!hasAcceptedTos){ $('#signinModal').classList.remove('open'); showTos(); return; }
+  // Mock Google sign-in - replace with real Google Identity Services
+  localStorage.setItem('tgdk_signed_in','true');
+  localStorage.setItem('tgdk_name','Willow Tichenor');
+  localStorage.setItem('tgdk_email','willow@tgdk.io');
+  isSignedIn=true;
+  updateSignInUI();
+  $('#signinModal').classList.remove('open');
+  addMsg('assistant','Signed in as willow@tgdk.io via Google');
+});
+$('#signOutBtn').addEventListener('click',()=>{ localStorage.removeItem('tgdk_signed_in'); isSignedIn=false; updateSignInUI(); $('#accountMenu').classList.remove('open'); });
+$('#cancelSignin').addEventListener('click',()=>$('#signinModal').classList.remove('open'));
+
+// TOS at bottom and on sign up
+function showTos(){ $('#tosModal').classList.add('open'); }
+function hideTos(){ $('#tosModal').classList.remove('open'); }
+$('#openTosFooter')?.addEventListener('click',()=>showTos());
+$('#openPrivacyFooter')?.addEventListener('click',()=>showTos());
+const tosCheck=$('#tosAgreeCheck'), acceptBtn=$('#acceptTosBtn');
+tosCheck?.addEventListener('change',()=>{ acceptBtn.style.opacity=tosCheck.checked?'1':'0.4'; acceptBtn.style.pointerEvents=tosCheck.checked?'auto':'none'; });
+acceptBtn?.addEventListener('click',()=>{ localStorage.setItem('tgdk_tos_accepted','true'); hasAcceptedTos=true; hideTos(); if(!isSignedIn){ $('#signinModal').classList.add('open'); } });
+
+// Upload + mic classic + downloads + Send fix
+$('#sendBtn').addEventListener('click',()=>sendChat()); $('#chatInput').addEventListener('keydown',e=>{ if(e.key==='Enter') sendChat(); });
+$$('.stack-btn').forEach(b=>b.addEventListener('click',()=>{ $$('.stack-btn').forEach(x=>x.classList.remove('active')); b.classList.add('active'); currentStack=b.dataset.stack; renderIdeas(); }));
+$('#uploadBtn').addEventListener('click',()=>$('#imageUpload').click());
+$('#imageUpload').addEventListener('change',e=>{
+  for(let f of e.target.files){
+    const r=new FileReader();
+    r.onload=ev=>{
+      uploadedImages.push({name:f.name, data:ev.target.result});
+      if(f.type.startsWith('image/')){
+        const img=$('#previewImg'); img.src=ev.target.result; img.style.display='block'; $('#previewVid').style.display='none'; $('#dlBar').style.display='flex'; $('#dlImageBtn').style.display='block'; $('#dlVideoBtn').style.display='none';
+      } else if(f.type.startsWith('video/')){
+        const vid=$('#previewVid'); vid.src=ev.target.result; vid.style.display='block'; $('#previewImg').style.display='none'; $('#dlBar').style.display='flex'; $('#dlVideoBtn').style.display='block'; $('#dlImageBtn').style.display='none';
+      }
+    };
+    r.readAsDataURL(f);
+  }
+});
+$('#dlImageBtn').addEventListener('click',()=>{ const img=$('#previewImg'); if(img.src){ const a=document.createElement('a'); a.href=img.src; a.download='tgdk-image-'+Date.now()+'.png'; a.click(); }});
+$('#dlVideoBtn').addEventListener('click',()=>{ const vid=$('#previewVid'); if(vid.src){ const a=document.createElement('a'); a.href=vid.src; a.download='tgdk-video-'+Date.now()+'.mp4'; a.click(); }});
+$('#closeAudio')?.addEventListener('click',()=>{ $('#audioPlayback').style.display='none'; $('#audioEl').pause(); });
+
+// Mic - classic talk-to-text
+let recognition=null, isListening=false, finalTranscript='';
+function initSpeech(){ const SR=window.SpeechRecognition||window.webkitSpeechRecognition; if(!SR) return null; const rec=new SR(); rec.continuous=true; rec.interimResults=true; rec.lang='en-US'; rec.onstart=()=>{ isListening=true; $('#micBtn').classList.add('listening'); }; rec.onresult=(e)=>{ let interim=''; for(let i=e.resultIndex;i<e.results.length;i++){ const t=e.results[i][0].transcript; if(e.results[i].isFinal){ finalTranscript+=t+' '; $('#chatInput').value=finalTranscript.trim(); } else { interim+=t; $('#chatInput').value=(finalTranscript+interim).trim(); } } }; rec.onend=()=>{ isListening=false; $('#micBtn').classList.remove('listening'); if(finalTranscript.trim()){ sendChat(finalTranscript.trim()); finalTranscript=''; } }; return rec; }
+$('#micBtn').addEventListener('click',async()=>{ if(isListening && recognition){ recognition.stop(); return; } if(!recognition) recognition=initSpeech(); if(recognition){ finalTranscript=''; try{ recognition.start(); }catch(e){} } else { try{ const stream=await navigator.mediaDevices.getUserMedia({audio:true}); const mr=new MediaRecorder(stream); let chunks=[]; mr.ondataavailable=e=>chunks.push(e.data); mr.onstop=async()=>{ const blob=new Blob(chunks,{type:'audio/webm'}); const fd=new FormData(); fd.append('file',blob,'audio.webm'); const res=await fetch('/api/stt/transcribe',{method:'POST',body:fd}); const data=await res.json(); if(data.text){ $('#chatInput').value=data.text; sendChat(data.text); } }; mr.start(); setTimeout(()=>{ if(mr.state==='recording') mr.stop(); },8000); }catch(e){ alert('Mic permission needed'); } } });
+
+// Domain + billing (Google Pay)
+function updateDomainPricing(){ const d=$('#domainInput').value.trim(); if(!d.includes('.')) { $('#domainPricing').style.display='none'; return; } let reg=12; if(d.endsWith('.io')) reg=44; if(d.endsWith('.ai')) reg=68; $('#priceRegistrar').textContent='$'+reg.toFixed(2); $('#priceTotal').textContent='$'+(reg+5).toFixed(2); $('#domainPricing').style.display='block'; $('#domainPricing').dataset.total=(reg+5).toFixed(2); }
+$('#domainInput')?.addEventListener('input',updateDomainPricing);
+$('#addDomainBtn')?.addEventListener('click',()=>$('#domainModal').classList.add('open'));
+$('#menuNewDomain')?.addEventListener('click',()=>{ $('#domainModal').classList.add('open'); $('#navMenu').classList.remove('open'); });
+$('#cancelDomain')?.addEventListener('click',()=>$('#domainModal').classList.remove('open'));
+$('#billingMonthlyBtn')?.addEventListener('click',()=>{ billingMode='monthly'; $('#billingMonthlyBtn').classList.add('active'); $('#billingTokenBtn').classList.remove('active'); $('#monthlyPlans').style.display='block'; $('#tokenPlans').style.display='none'; });
+$('#billingTokenBtn')?.addEventListener('click',()=>{ billingMode='token'; $('#billingTokenBtn').classList.add('active'); $('#billingMonthlyBtn').classList.remove('active'); $('#tokenPlans').style.display='block'; $('#monthlyPlans').style.display='none'; });
+
+renderIdeas(); updateSignInUI();
+})();
+</script>
+
+<script>
+// Privacy modal
+document.getElementById('openPrivacyFooter')?.addEventListener('click',()=>{ document.getElementById('privacyModal').classList.add('open'); });
+document.getElementById('acceptPrivacyBtn')?.addEventListener('click',()=>{ document.getElementById('privacyModal').classList.remove('open'); });
+document.getElementById('privacyModal')?.addEventListener('click',(e)=>{ if(e.target.id==='privacyModal') e.currentTarget.classList.remove('open'); });
+
+// DNS hosting logic
+let dnsRecords = JSON.parse(localStorage.getItem('tgdk_dns')||'{}');
+function renderDns(){
+  const domain = document.getElementById('dnsDomainSelect')?.value;
+  const list = document.getElementById('dnsList');
+  if(!list) return;
+  if(!domain){ list.innerHTML='<div style="padding:20px;text-align:center;opacity:0.5">Select domain to manage DNS.</div>'; return; }
+  const records = dnsRecords[domain]||[
+    {type:'A', name:'@', value:'76.76.21.21 (Fly.io)', ttl:3600},
+    {type:'CNAME', name:'www', value:domain, ttl:3600},
+  ];
+  dnsRecords[domain]=records;
+  let h='<div style="display:grid;grid-template-columns:80px 1fr 1fr 80px;padding:8px 0;border-bottom:1px solid rgba(255,255,255,0.06);opacity:0.4"><span>TYPE</span><span>NAME</span><span>VALUE</span><span></span></div>';
+  records.forEach((r,i)=>{
+    h+=`<div style="display:grid;grid-template-columns:80px 1fr 1fr 80px;padding:10px 0;border-bottom:1px solid rgba(255,255,255,0.06);align-items:center"><span style="color:#00FFC6">${r.type}</span><span>${r.name}</span><span style="opacity:0.7;word-break:break-all">${r.value}</span><span><button onclick="deleteDns(${i})" style="background:transparent;border:0;color:rgba(255,255,255,0.3);cursor:pointer;font-size:10px">✕</button></span></div>`;
+  });
+  list.innerHTML=h;
+  localStorage.setItem('tgdk_dns', JSON.stringify(dnsRecords));
+}
+window.deleteDns = (i)=>{
+  const domain=document.getElementById('dnsDomainSelect')?.value;
+  if(!domain) return;
+  dnsRecords[domain].splice(i,1);
+  renderDns();
+};
+document.getElementById('addDnsBtn')?.addEventListener('click',()=>{
+  const domain=document.getElementById('dnsDomainSelect')?.value;
+  if(!domain){ alert('Select domain first'); return; }
+  const type=prompt('Type (A, AAAA, CNAME, TXT, MX, NS):','A'); if(!type) return;
+  const name=prompt('Name (@ for root, www, mail, etc):','@'); if(name===null) return;
+  const value=prompt('Value (IP or target):',''); if(!value) return;
+  if(!dnsRecords[domain]) dnsRecords[domain]=[];
+  dnsRecords[domain].push({type:type.toUpperCase(), name, value, ttl:3600});
+  renderDns();
+});
+document.getElementById('dnsDomainSelect')?.addEventListener('change',renderDns);
+document.getElementById('exportDnsBtn')?.addEventListener('click',()=>{
+  const domain=document.getElementById('dnsDomainSelect')?.value;
+  if(!domain){ alert('Select domain'); return; }
+  const records=dnsRecords[domain]||[];
+  let zone=`$ORIGIN ${domain}.\n$TTL 3600\n`;
+  records.forEach(r=>{ zone+=`${r.name}  ${r.ttl}  IN  ${r.type}  ${r.value}\n`; });
+  const blob=new Blob([zone],{type:'text/plain'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=domain+'-zone.txt'; a.click();
+});
+
+// Update domain select to also populate dnsDomainSelect
+const origUpdateDomains = window.updateDomainsList || function(){};
+function updateAllDomainSelects(){
+  const sel=document.getElementById('dnsDomainSelect');
+  if(!sel) return;
+  const domains = JSON.parse(localStorage.getItem('tgdk_domains')||'[]');
+  sel.innerHTML='<option value="">Select domain to manage DNS</option>';
+  domains.forEach(d=>{
+    const o=document.createElement('option'); o.value=d; o.textContent=d; sel.appendChild(o);
+    if(!document.querySelector(`#dnsDomainSelect option[value="${d}"]`)) sel.appendChild(o);
+  });
+}
+setInterval(updateAllDomainSelects, 2000);
+</script>
+
+</body>
+</html>

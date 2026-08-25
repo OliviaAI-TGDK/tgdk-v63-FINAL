@@ -1,0 +1,19 @@
+{
+  "host_pid": "467202890880-01",
+  "name": "Callsign: SteelOx",
+  "file": "harrier_pilot_01.host.json",
+  "archetype": "VTOL Test Pilot",
+  "personality": {
+    "traits": ["stoic", "precise", "dry humor"],
+    "speech": "short clipped comms",
+    "memory": ["first vertical landing 02:14 in storm"]
+  },
+  "visual_lock": {
+    "dimfo": 467202890880,
+    "harrier_technique": "LOD0 1:1 + 1/66440 snap",
+    "anchors": ["helmet scratch left", "patch: TGDK-ST108"]
+  },
+  "physics_profile": {
+    "aggressor_response": "resists g-force, leans into vector"
+  }
+}

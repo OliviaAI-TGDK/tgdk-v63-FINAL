@@ -1,0 +1,12 @@
+{
+  "kernel": "dimensional subdivision",
+  "lod": 0,
+  "snap": "1/66440",
+  "filter": "Lanczos",
+  "aggressor_types": [
+    "camera_push",
+    "vector_yaw",
+    "gust",
+    "afterburner_bloom"
+  ]
+}

@@ -1,0 +1,205 @@
+import os, json, glob, faiss, time, uuid, asyncio, re, secrets, base64, hashlib
+import numpy as np, torch
+from datetime import datetime, timezone
+from fastapi import FastAPI, Header, HTTPException, Depends
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
+from typing import List, Optional
+import aiosqlite, uvicorn
+
+# === CONFIG ===
+SUPERUSER_CODE=os.getenv("SUPERUSER_CODE","BFE-TGDK-022ST")
+DB_PATH=os.getenv("DB_PATH","/tmp/tgdk.db")
+
+app=FastAPI(title="OliviaAI BFM - Final Accounts + RAG + LLM", version="6.0")
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+
+# === AUTH DB ===
+async def init_db():
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("""
+        CREATE TABLE IF NOT EXISTS users (
+            id TEXT PRIMARY KEY, email TEXT UNIQUE NOT NULL, password_hash TEXT,
+            name TEXT, picture TEXT, api_key TEXT UNIQUE NOT NULL, tokens INTEGER DEFAULT 500,
+            plan TEXT DEFAULT 'free', stripe_customer_id TEXT DEFAULT '', stripe_subscription_id TEXT DEFAULT '',
+            billing_status TEXT DEFAULT 'active', created_at TEXT NOT NULL, last_login TEXT, google_id TEXT, superuser BOOLEAN DEFAULT 0
+        )""")
+        await db.execute("""CREATE TABLE IF NOT EXISTS usage (id INTEGER PRIMARY KEY AUTOINCREMENT, timestamp TEXT, api_key TEXT, prompt_tokens INT, completion_tokens INT, total_tokens INT, model TEXT)""")
+        await db.commit()
+        async with db.execute("SELECT 1 FROM users WHERE api_key=?", (SUPERUSER_CODE,)) as cur:
+            if not await cur.fetchone():
+                await db.execute("INSERT INTO users (id, email, api_key, tokens, plan, superuser, created_at, name, stripe_customer_id) VALUES (?,?,?,?,?,?,?,?,?)",
+                    ("superuser","superuser@tgdk.io",SUPERUSER_CODE,999999,"enterprise",1,datetime.now(timezone.utc).isoformat(),"Superuser","cus_mock_superuser"))
+                await db.commit()
+
+@app.on_event("startup")
+async def startup():
+    await init_db()
+    load_rag()
+
+def hash_pw(p): return hashlib.sha256(p.encode()).hexdigest()
+def make_id(): return secrets.token_hex(8)
+def make_key(): return f"tgdk_live_{secrets.token_urlsafe(32)}"
+def mock_stripe(prefix): return f"{prefix}_mock_{secrets.token_hex(12)}"
+def estimate(t): return max(1,len(t)//4)
+
+async def get_by_key(k):
+    if k==SUPERUSER_CODE: return {"api_key":k,"email":"superuser@tgdk.io","tokens":999999,"plan":"enterprise","superuser":1,"stripe_customer_id":"cus_mock_superuser","name":"Superuser","id":"superuser","billing_status":"active"}
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory=aiosqlite.Row
+        async with db.execute("SELECT * FROM users WHERE api_key=?",(k,)) as cur:
+            r=await cur.fetchone(); return dict(r) if r else None
+
+async def require_key(x_api_key:Optional[str]=Header(None), authorization:Optional[str]=Header(None)):
+    k=x_api_key or (authorization[7:] if authorization and authorization.lower().startswith("bearer ") else None)
+    if not k: raise HTTPException(401,"Missing API key - sign in on tgdk.io")
+    u=await get_by_key(k.strip())
+    if not u: raise HTTPException(401,"Invalid key")
+    return u
+
+class SignupReq(BaseModel): email:str; password:str; name:Optional[str]=""
+class LoginReq(BaseModel): email:str; password:str
+class GoogleReq(BaseModel): id_token:str
+
+def verify_google(id_token:str):
+    try:
+        payload=id_token.split(".")[1]; payload+="="*(-len(payload)%4)
+        data=json.loads(base64.urlsafe_b64decode(payload))
+        return {"email":data.get("email"),"name":data.get("name"),"picture":data.get("picture"),"sub":data.get("sub")}
+    except Exception as e: raise HTTPException(401,f"Invalid Google token: {e}")
+
+@app.post("/api/auth/signup")
+async def signup(req:SignupReq):
+    email=req.email.lower().strip()
+    if not re.match(r"[^@]+@[^@]+\.[^@]+",email): raise HTTPException(400,"Invalid email")
+    if len(req.password)<6: raise HTTPException(400,"Password min 6")
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory=aiosqlite.Row
+        async with db.execute("SELECT 1 FROM users WHERE email=?",(email,)) as cur:
+            if await cur.fetchone(): raise HTTPException(400,"Email exists")
+        uid=make_id(); key=make_key()
+        await db.execute("INSERT INTO users (id,email,password_hash,name,api_key,tokens,plan,stripe_customer_id,created_at,last_login) VALUES (?,?,?,?,?,?,?,?,?,?)",
+            (uid,email,hash_pw(req.password),req.name or email.split("@")[0],key,500,"free",mock_stripe("cus"),datetime.now(timezone.utc).isoformat(),datetime.now(timezone.utc).isoformat()))
+        await db.commit()
+        async with db.execute("SELECT * FROM users WHERE id=?",(uid,)) as cur:
+            u=dict(await cur.fetchone()); return u
+
+@app.post("/api/auth/login")
+async def login(req:LoginReq):
+    email=req.email.lower().strip()
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory=aiosqlite.Row
+        async with db.execute("SELECT * FROM users WHERE email=?",(email,)) as cur:
+            u=await cur.fetchone()
+            if not u or u["password_hash"]!=hash_pw(req.password): raise HTTPException(401,"Invalid")
+            await db.execute("UPDATE users SET last_login=? WHERE id=?",(datetime.now(timezone.utc).isoformat(),u["id"])); await db.commit(); return dict(u)
+
+@app.post("/api/auth/google")
+async def auth_google(req:GoogleReq):
+    info=verify_google(req.id_token); email=info["email"].lower()
+    async with aiosqlite.connect(DB_PATH) as db:
+        db.row_factory=aiosqlite.Row
+        async with db.execute("SELECT * FROM users WHERE email=?",(email,)) as cur:
+            u=await cur.fetchone()
+            if u:
+                await db.execute("UPDATE users SET last_login=?,name=COALESCE(?,name),picture=COALESCE(?,picture),google_id=? WHERE id=?",
+                    (datetime.now(timezone.utc).isoformat(),info.get("name"),info.get("picture"),info.get("sub"),u["id"])); await db.commit()
+                async with db.execute("SELECT * FROM users WHERE id=?",(u["id"],)) as cur: return dict(await cur.fetchone())
+        uid=make_id(); key=make_key()
+        await db.execute("INSERT INTO users (id,email,name,picture,google_id,api_key,tokens,plan,stripe_customer_id,created_at,last_login) VALUES (?,?,?,?,?,?,?,?,?,?,?)",
+            (uid,email,info.get("name") or email.split("@")[0],info.get("picture"),info.get("sub"),key,500,"free",mock_stripe("cus"),datetime.now(timezone.utc).isoformat(),datetime.now(timezone.utc).isoformat()))
+        await db.commit()
+        async with db.execute("SELECT * FROM users WHERE id=?",(uid,)) as cur: return dict(await cur.fetchone())
+
+@app.get("/api/auth/me")
+async def me(user=Depends(require_key)): return user
+@app.get("/api/billing/info")
+async def billing(user=Depends(require_key)): return {"customer_id":user["stripe_customer_id"],"plan":user["plan"],"status":user["billing_status"],"tokens":user["tokens"],"stripe_live":False}
+
+# === RAG + LLM (from your original server.py) ===
+docs, index, embed_model = [], None, None
+
+def load_rag():
+    global docs, index, embed_model
+    print("Loading RAG for streaming...")
+    try:
+        from sentence_transformers import SentenceTransformer
+        embed_model = SentenceTransformer("all-MiniLM-L6-v2", device="cpu")
+        if os.path.exists("./oliviaai_vector_db/docs.json"):
+            docs.extend(json.load(open("./oliviaai_vector_db/docs.json")))
+        else:
+            for f in glob.glob("train*.jsonl")[:5]:
+                try:
+                    with open(f) as fd:
+                        for line in fd:
+                            try:
+                                j=json.loads(line); docs.append(j.get("text") or j.get("output") or str(j))
+                            except: pass
+                except: pass
+        if not docs: docs=["OliviaAI BFM - no docs yet"]
+        embs = embed_model.encode(docs[:1000])
+        index = faiss.IndexFlatL2(embs.shape[1])
+        index.add(np.array(embs))
+        print(f"RAG ready: {len(docs)} docs")
+    except Exception as e: print(f"RAG load failed {e}"); docs=["OliviaAI BFM"]; index=None
+
+def get_context(q):
+    try:
+        if index is None: return docs[:2]
+        q_emb = embed_model.encode([q])
+        _, idx = index.search(np.array(q_emb), 3)
+        return [docs[i] for i in idx[0] if i < len(docs)]
+    except: return docs[:2]
+
+class Msg(BaseModel): role:str; content:str
+class ChatReq(BaseModel): model:Optional[str]="olivia-bfm-large"; messages:List[Msg]; temperature:Optional[float]=0.7; max_tokens:Optional[int]=256; stream:Optional[bool]=False
+
+async def stream_generator(answer, model_name):
+    chunk_id=f"chatcmpl-{uuid.uuid4().hex[:8]}"
+    for word in answer.split():
+        chunk={"id":chunk_id,"object":"chat.completion.chunk","created":int(time.time()),"model":model_name,"choices":[{"index":0,"delta":{"content":word+" "},"finish_reason":None}]}
+        yield f"data: {json.dumps(chunk)}\n\n"; await asyncio.sleep(0.03)
+    final={"id":chunk_id,"object":"chat.completion.chunk","created":int(time.time()),"model":model_name,"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}
+    yield f"data: {json.dumps(final)}\n\n"; yield "data: [DONE]\n\n"
+
+@app.get("/health")
+def health(): return {"status":"ok","mode":"final-accounts+RAG+LLM","docs":len(docs),"stripe_ready":True,"streaming":True,"timestamp":datetime.now(timezone.utc).isoformat()}
+
+@app.get("/")
+def root(): return {"model":"oliviaai-bfm","endpoints":["/v1/chat/completions","/health","/api/auth/*"],"docs":len(docs)}
+
+@app.post("/v1/chat/completions")
+async def chat_completions(req:ChatReq, user=Depends(require_key)):
+    user_q=req.messages[-1].content if req.messages else "hello"
+    retrieved=get_context(user_q)
+
+    # === REAL LLM (your QLoRA merged in root) ===
+    answer=f"[OliviaAI BFM + RAG - {user['email']} | {user['stripe_customer_id']}]\nBased on {len(retrieved)} retrieved chunks: {user_q}"
+    if os.path.exists("./oliviaai_qlora_4bit_merged"):
+        try:
+            from transformers import AutoTokenizer, AutoModelForCausalLM
+            tok=AutoTokenizer.from_pretrained("./oliviaai_qlora_4bit_merged")
+            mdl=AutoModelForCausalLM.from_pretrained("./oliviaai_qlora_4bit_merged", device_map="cpu", low_cpu_mem_usage=True)
+            prompt=f"Context: {' '.join(retrieved[:3])}\nQ: {user_q}\nA:"
+            inputs=tok(prompt, return_tensors="pt")
+            out=mdl.generate(**inputs, max_new_tokens=req.max_tokens)
+            answer=tok.decode(out[0], skip_special_tokens=True).split("A:")[-1].strip()
+        except Exception as e: print(f"LLM fail {e} - using RAG fallback")
+
+    # tokens
+    prompt_toks=estimate(user_q)+estimate(' '.join(retrieved))
+    comp_toks=estimate(answer)
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute("INSERT INTO usage (timestamp,api_key,prompt_tokens,completion_tokens,total_tokens,model) VALUES (?,?,?,?,?,?)",
+            (datetime.now(timezone.utc).isoformat(),user["api_key"],prompt_toks,comp_toks,prompt_toks+comp_toks,req.model))
+        if not user.get("superuser"):
+            await db.execute("UPDATE users SET tokens=MAX(0,tokens-?) WHERE api_key=?",(prompt_toks+comp_toks,user["api_key"]))
+        await db.commit()
+
+    if req.stream:
+        return StreamingResponse(stream_generator(answer, req.model), media_type="text/event-stream")
+
+    return {"id":f"chatcmpl-{uuid.uuid4().hex[:8]}","object":"chat.completion","created":int(time.time()),"model":req.model,
+            "choices":[{"index":0,"message":{"role":"assistant","content":answer},"finish_reason":"stop"}],
+            "usage":{"prompt_tokens":prompt_toks,"completion_tokens":comp_toks,"total_tokens":prompt_toks+comp_toks}}

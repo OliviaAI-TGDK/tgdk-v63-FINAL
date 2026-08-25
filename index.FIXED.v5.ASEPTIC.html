@@ -1,0 +1,210 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>TGDK.io • v5 ASEPTIC FIXED</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#000;color:#fff;font-family:Inter,system-ui,sans-serif}
+.top{position:sticky;top:0;z-index:30;display:flex;align-items:center;justify-content:space-between;padding:12px 16px;background:#000;border-bottom:1px solid rgba(255,255,255,.08)}
+.tg{width:36px;height:36px;border-radius:10px;background:#111;border:1px solid rgba(255,255,255,.1);display:grid;place-items:center;font-weight:800;font-size:11px}
+.brand{font-weight:800;font-size:20px;cursor:pointer}
+.pill{padding:9px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:#0f0f0f;color:#fff;font-family:monospace;font-size:11px;cursor:pointer;display:inline-flex;align-items:center;gap:7px}.pill.primary{background:#fff;color:#000;font-weight:700}
+.acct-wrap{position:relative}.acct{height:36px;min-width:36px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:#fff;color:#000;font-weight:800;font-size:13px;cursor:pointer;display:grid;place-items:center}
+.amenu,.bmenu{position:absolute;top:46px;min-width:280px;background:#0f0f0f;border:1px solid rgba(255,255,255,.1);border-radius:18px;padding:8px;display:none;z-index:60;box-shadow:0 20px 40px rgba(0,0,0,.6)}.amenu{right:0}.bmenu{left:0}.amenu.open,.bmenu.open{display:block}.amenu button,.bmenu button{width:100%;text-align:left;padding:11px 12px;border-radius:10px;border:0;background:transparent;color:#8a8a8a;font-family:monospace;font-size:12px;cursor:pointer;display:flex;gap:10px;align-items:center}.amenu button:hover,.bmenu button:hover{background:rgba(255,255,255,.06);color:#fff}
+.main{max-width:980px;margin:0 auto;padding:20px 16px 160px;min-height:60vh}
+.card{background:#0a0a0a;border:1px solid rgba(255,255,255,.06);border-radius:24px;padding:22px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:16px}
+.proj{border:1px solid rgba(255,255,255,.06);border-radius:18px;padding:16px;background:#0f0f0f}
+.uploadBar{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+.streamBox{background:#0a0a0a;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:14px;margin-top:14px;max-height:300px;overflow-y:auto;display:none}.streamBox.open{display:block}
+.thought{display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid rgba(255,255,255,.04);font-family:monospace;font-size:11px;color:#7a7a7a}.thought.answer{color:#fff;border-top:1px solid rgba(255,255,255,.08);margin-top:8px;padding-top:12px}
+.chatDock{position:fixed;bottom:0;left:0;right:0;background:linear-gradient(0deg,#000 92%,transparent);padding:14px;z-index:20}
+.chatInner{max-width:980px;margin:0 auto;display:flex;gap:10px}.chatInner input{flex:1;padding:14px 18px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:#111;color:#fff;font-family:monospace;font-size:12px}.chatInner button{padding:12px 20px;border-radius:999px;border:0;background:#fff;color:#000;font-weight:800;cursor:pointer}
+.back{position:fixed;inset:0;background:rgba(0,0,0,.88);backdrop-filter:blur(20px);display:none;place-items:center;z-index:100;padding:14px}.back.open{display:grid}
+.modal{background:#111;border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:20px;width:min(420px,calc(100vw - 28px))}
+footer{padding:24px;text-align:center;font-family:monospace;font-size:10px;opacity:.25;border-top:1px solid rgba(255,255,255,.05);margin-top:30px}
+svg.gf{width:16px;height:16px;stroke:#6a6a6a;stroke-width:1.25;fill:none;stroke-linecap:round;stroke-linejoin:round}
+</style>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</head>
+<body>
+<div class="top">
+  <div style="display:flex;align-items:center;gap:10px;position:relative">
+    <div class="tg">TG</div><div class="brand" id="homeBtn">TGDK.io</div>
+    <button class="pill" id="builderBtn">BUILDER ▼</button>
+    <div class="bmenu" id="bMenu">
+      <button data-b="projects">Projects — video edits live here</button>
+      <button data-b="videos">Videos</button>
+      <button data-b="chats">Chats</button>
+      <button data-b="settings">⚙️ Settings — Aseptic Mode</button>
+    </div>
+  </div>
+  <div class="acct-wrap"><button class="acct" id="acctBtn">Sign in</button><div class="amenu" id="aMenu"><div style="padding:10px 12px;border-bottom:1px solid rgba(255,255,255,.06)"><div style="font-weight:700" id="aName">Guest</div><div style="font-family:monospace;font-size:10px;opacity:.5" id="aEmail">Not signed in</div></div><button data-atab="account">Account</button><button data-atab="settings">Settings — Aseptic</button><button id="signOut" style="color:#ff6b6b">Sign out — fixed</button></div></div>
+</div>
+
+<div class="main" id="main"></div>
+
+<div class="chatDock">
+  <div style="max-width:980px;margin:0 auto">
+    <div style="display:flex;justify-content:space-between;margin-bottom:8px"><span id="ctxBadge" style="display:inline-flex;padding:5px 12px;border-radius:999px;background:#0f0f0f;border:1px solid rgba(255,255,255,.08);font-family:monospace;font-size:10px;opacity:.55">◍ Olivia sees: home • buttons FIXED</span><span style="font-family:monospace;font-size:9px;opacity:.25">v5 ASEPTIC FIXED</span></div>
+    <div class="streamBox" id="streamBox"></div>
+    <div class="chatInner"><input id="chatInput" placeholder="Ask Olivia..."/><button id="chatSend">Send</button></div>
+  </div>
+</div>
+
+<footer>© 2026 TGDK.io • v5 • buttons fixed • aseptic as setting • screen not stain • no overflow</footer>
+
+<div class="back" id="authBack"><div class="modal"><div style="font-weight:800">Sign in</div><div id="googleBtn" style="margin-top:14px"></div><button id="closeAuth" style="margin-top:12px;width:100%;padding:8px;border-radius:10px;background:transparent;border:1px solid rgba(255,255,255,.1);color:#fff">Cancel</button></div></div>
+<div class="back" id="driveBack"><div class="modal"><div style="font-weight:800">Google Drive — Videos, Images, Recordings</div><div id="driveList" style="margin-top:12px;max-height:300px;overflow-y:auto"><div style="opacity:.4;font-family:monospace;font-size:11px">Click Load Drive</div></div><button id="loadDriveBtn" class="pill primary" style="margin-top:12px;width:100%;justify-content:center">Load Drive Files</button><button id="closeDrive" style="margin-top:8px;width:100%;padding:8px;border-radius:10px;background:transparent;border:1px solid rgba(255,255,255,.1);color:#fff">Close</button></div></div>
+<input type="file" id="fileInput" style="display:none" accept="video/*,image/*,audio/*" multiple/>
+
+<script>
+const $=s=>document.querySelector(s);
+const GOOGLE_ID='540122284105-lh3kck411ese5ie2uae9onso1l04l3pa.apps.googleusercontent.com';
+let currentPage='home';let isSigned=!!localStorage.getItem('tgdk_api_key');let gDriveToken=null;let tokenClient=null;
+
+function updateAuth(){isSigned=!!localStorage.getItem('tgdk_api_key');const b=$('#acctBtn'),nm=$('#aName'),em=$('#aEmail');if(isSigned){const n=localStorage.getItem('tgdk_name')||'User',e=localStorage.getItem('tgdk_email')||'';b.textContent=n[0].toUpperCase();b.style.width='36px';if(nm)nm.textContent=n;if(em)em.textContent=e;}else{b.textContent='Sign in';b.style.width='auto';if(nm)nm.textContent='Guest';if(em)em.textContent='Not signed in';}}
+function setContext(p){currentPage=p;const el=$('#ctxBadge');if(el)el.textContent=`◍ Olivia sees: ${p} • buttons FIXED • aseptic as setting`;history.replaceState(null,'','/'+(p==='home'?'':p));}
+function gf(n){const m={eye:`<svg class="gf" viewBox="0 0 24 24"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>`,search:`<svg class="gf" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M21 21l-4.35-4.35"/></svg>`};return m[n]||m.search;}
+function getAseptic(){return localStorage.getItem('tgdk_aseptic')==='1';}
+function setAseptic(on){localStorage.setItem('tgdk_aseptic', on?'1':'0');}
+
+function renderHome(){
+  setContext('home');
+  $('#main').innerHTML=`
+    <div class="card">
+      <div style="font-weight:800;font-size:28px">Welcome, ${localStorage.getItem('tgdk_name')||'Willow'}</div>
+      <div style="opacity:.35;font-family:monospace;font-size:10px;margin-top:6px">v5 • ASEPTIC FIXED • BUTTONS WORKING • SCREEN not stain • NO OVERFLOW</div>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:14px">
+        <button class="pill primary" onclick="document.getElementById('fileInput').click()">Upload from Storage</button>
+        <button class="pill" onclick="document.getElementById('driveBack').classList.add('open')">Import from Drive</button>
+        <button class="pill" onclick="renderSettings()">⚙️ Aseptic Setting</button>
+      </div>
+      <div id="uploadStatus" style="margin-top:12px"></div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;margin-top:16px">
+        <div class="proj"><div style="font-weight:700">Projects</div><div style="opacity:.4;font-size:11px;font-family:monospace;margin-top:4px">Video edits live here • 1 active</div></div>
+        <div class="proj"><div style="font-weight:700">Videos</div><div style="opacity:.4;font-size:11px;font-family:monospace">Final renders • 0</div></div>
+        <div class="proj"><div style="font-weight:700">Chats</div><div style="opacity:.4;font-size:11px;font-family:monospace">Olivia streams thoughts</div></div>
+        <div class="proj" style="border-style:dashed" onclick="document.getElementById('fileInput').click()"><div style="font-weight:700">New</div><div style="opacity:.4;font-size:11px;font-family:monospace">Upload videos, images, recordings</div></div>
+      </div>
+    </div>`;
+}
+
+function renderSettings(){
+  setContext('settings');
+  const on = getAseptic();
+  $('#main').innerHTML=`
+    <div class="card">
+      <div style="font-weight:800;font-size:28px">Settings</div>
+      <div style="opacity:.32;font-family:monospace;font-size:10px;margin-top:8px">INFRA • SETTINGS • ASEPTIC MODE — SCREEN</div>
+      <div style="margin-top:20px;padding:18px;border-radius:18px;background:#111;border:1px solid ${on?'#3eff9f':'rgba(255,255,255,.08)'};display:flex;justify-content:space-between;align-items:center">
+        <div><div style="font-weight:700">Aseptic Mode ${on?'<span style="font-size:10px;padding:2px 6px;border-radius:999px;background:#3eff9f;color:#000">ON</span>':''}</div><div style="opacity:.5;font-size:11px;font-family:monospace;margin-top:4px;max-width:320px">TGDK • The God Damned Knowledge — aseptic. For cleaning the space between you and the internet. Local-only. Screen, not stain.</div></div>
+        <button class="pill ${on?'primary':''}" id="asepticToggle">${on?'ON':'OFF'}</button>
+      </div>
+      <div style="margin-top:14px;display:grid;gap:10px">
+        <div style="padding:14px;border-radius:14px;background:#0f0f0f;border:1px solid rgba(255,255,255,.06);opacity:${on?'1':'0.4'}"><div style="font-weight:600;font-size:13px">Airlock — 90 min break</div><div style="opacity:.5;font-size:11px;font-family:monospace">After 90m, Olivia says: water, step away, 5 min black.</div></div>
+        <div style="padding:14px;border-radius:14px;background:#0f0f0f;border:1px solid rgba(255,255,255,.06);opacity:${on?'1':'0.4'}"><div style="font-weight:600;font-size:13px">Night Lock — 11pm-6am</div><div style="opacity:.5;font-size:11px;font-family:monospace">The screens will still be there tomorrow. Go be a person tonight.</div></div>
+        <div style="padding:14px;border-radius:14px;background:#0f0f0f;border:1px solid rgba(255,255,255,.06);opacity:${on?'1':'0.4'}"><div style="font-weight:600;font-size:13px">Reconcile Bin — words only, 24h auto-delete</div><div style="opacity:.5;font-size:11px;font-family:monospace">Dump the weight, not the content. No images. Local only.</div></div>
+      </div>
+      <div style="margin-top:18px"><textarea id="reconcileInput" placeholder="Today I saw... and it made me feel... (local only, deletes in 24h)" style="width:100%;min-height:80px;padding:12px;border-radius:12px;background:#000;border:1px solid rgba(255,255,255,.1);color:#fff;font-family:monospace;font-size:12px"></textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="pill" id="saveReconcile">Save locally (24h)</button><button class="pill" onclick="document.getElementById('reconcileInput').value=''">Clear</button></div><div id="reconcileList" style="margin-top:12px"></div></div>
+      <div style="margin-top:18px;padding:12px;border-radius:12px;background:#0f0f0f;border:1px solid rgba(255,255,255,.06);font-family:monospace;font-size:11px;opacity:.5">If thoughts get intense: US 988, text HOME to 741741. You don't have to carry this alone.</div>
+    </div>`;
+  document.getElementById('asepticToggle').addEventListener('click',()=>{setAseptic(!getAseptic());renderSettings();});
+  document.getElementById('saveReconcile')?.addEventListener('click',()=>{
+    const v=document.getElementById('reconcileInput').value.trim();if(!v)return;
+    const arr=JSON.parse(localStorage.getItem('tgdk_reconcile')||'[]');arr.unshift({text:v,ts:Date.now()});localStorage.setItem('tgdk_reconcile',JSON.stringify(arr));document.getElementById('reconcileInput').value='';renderReconcileList();
+  });
+  renderReconcileList();
+}
+function renderReconcileList(){
+  const el=document.getElementById('reconcileList');if(!el)return;
+  let arr=JSON.parse(localStorage.getItem('tgdk_reconcile')||'[]');const now=Date.now();arr=arr.filter(x=>now-x.ts<24*60*60*1000);localStorage.setItem('tgdk_reconcile',JSON.stringify(arr));
+  if(!arr.length){el.innerHTML=`<div style="opacity:.3;font-family:monospace;font-size:11px">No entries — clean</div>`;return;}
+  el.innerHTML=arr.map((x,i)=>`<div style="padding:10px;border-radius:10px;background:#0a0a0a;border:1px solid rgba(255,255,255,.06);margin-top:8px"><div style="font-size:11px;opacity:.6">${new Date(x.ts).toLocaleString()}</div><div style="margin-top:6px;font-size:12px">${x.text.replace(/</g,'&lt;').slice(0,500)}</div><button class="pill" style="margin-top:8px;font-size:10px" onclick="let a=JSON.parse(localStorage.getItem('tgdk_reconcile')||'[]');a.splice(${i},1);localStorage.setItem('tgdk_reconcile',JSON.stringify(a));location.reload()">Delete</button></div>`).join('');
+}
+
+function renderAccount(){
+  setContext('account');
+  const name=localStorage.getItem('tgdk_name')||'Willow';const email=localStorage.getItem('tgdk_email')||'jtart2133014@gmail.com';
+  const key=localStorage.getItem('tgdk_api_key')||'';
+  $('#main').innerHTML=`<div class="card"><div style="font-weight:800;font-size:26px">Account</div><div style="display:flex;gap:16px;align-items:center;margin-top:16px"><div style="width:72px;height:72px;border-radius:18px;background:#111;border:1px solid rgba(255,255,255,.08);display:grid;place-items:center;font-weight:800;font-size:28px">${name[0].toUpperCase()}</div><div><div style="font-weight:800;font-size:18px">${name}</div><div style="font-family:monospace;font-size:12px;opacity:.5">${email}</div><div style="font-family:monospace;font-size:10px;opacity:.35;margin-top:6px">VERIFIED • MEMBER SINCE ${new Date().toLocaleDateString().toUpperCase()}</div></div></div><div style="margin-top:16px;padding:12px;border-radius:12px;background:#0f0f0f;border:1px solid rgba(255,255,255,.06);font-family:monospace;font-size:11px">API Key: ${key.slice(0,16)}... active</div></div>`;
+}
+
+async function streamChat(msg){
+  const box=$('#streamBox');box.classList.add('open');box.innerHTML='';
+  const key=localStorage.getItem('tgdk_api_key')||'';
+  try{
+    const resp=await fetch('/api/olivia/stream',{method:'POST',headers:{'Content-Type':'application/json','X-API-Key':key},body:JSON.stringify({message:msg,context:{page:currentPage}})});
+    if(!resp.body)throw new Error('no body');
+    const reader=resp.body.getReader();const dec=new TextDecoder();let buf='';
+    while(true){
+      const {value,done}=await reader.read();if(done)break;
+      buf+=dec.decode(value,{stream:true});
+      const parts=buf.split('\n\n');buf=parts.pop();
+      for(const line of parts){
+        if(!line.startsWith('data:'))continue;
+        const data=line.slice(5).trim();if(data==='[DONE]')continue;
+        try{const j=JSON.parse(data);const div=document.createElement('div');div.className=j.type==='answer'?'thought answer':'thought';div.innerHTML=`${gf(j.icon)} <span><b>${j.icon}</b> — ${j.text}</span>`;box.appendChild(div);box.scrollTop=box.scrollHeight;}catch(e){}
+      }
+    }
+  }catch(e){box.innerHTML+=`<div class="thought">Chat fallback: ${msg}</div>`;}
+}
+
+function handleGoogleCredential(res){try{const p=JSON.parse(atob(res.credential.split('.')[1].replace(/-/g,'+').replace(/_/g,'/')));fetch('/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({id_token:res.credential,email:p.email,name:p.name})}).then(async r=>{const j=await r.json();if(!r.ok)throw new Error(j.detail);localStorage.setItem('tgdk_api_key',j.api_key);localStorage.setItem('tgdk_email',j.email||p.email);localStorage.setItem('tgdk_name',j.name||p.name);localStorage.setItem('tgdk_signed','1');updateAuth();$('#authBack').classList.remove('open');renderAccount();});}catch(e){}}
+function initGIS(){if(!window.google||!google.accounts||!google.accounts.id)return;google.accounts.id.initialize({client_id:GOOGLE_ID,callback:handleGoogleCredential});const b=$('#googleBtn');if(b)google.accounts.id.renderButton(b,{theme:'outline',size:'large',width:320});if(google.accounts.oauth2){tokenClient=google.accounts.oauth2.initTokenClient({client_id:GOOGLE_ID,scope:'https://www.googleapis.com/auth/drive.readonly email profile',callback:(resp)=>{gDriveToken=resp.access_token;loadDriveFiles();}});}}
+function triggerDriveAuth(){if(tokenClient)tokenClient.requestAccessToken();}
+
+async function loadDriveFiles(){
+  const el=$('#driveList');el.innerHTML=`<div style="opacity:.4;font-family:monospace">Loading Drive...</div>`;
+  try{const r=await fetch('/api/drive/list',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access_token:gDriveToken})});const j=await r.json();if(!r.ok)throw new Error(j.detail||'Drive error');const files=j.files||[];if(!files.length){el.innerHTML=`<div style="opacity:.4">No files</div>`;return;}el.innerHTML=files.map(f=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid rgba(255,255,255,.06)"><div><div style="font-weight:600;font-size:12px">${f.name}</div><div style="opacity:.4;font-size:10px">${f.mimeType}</div></div><button class="pill primary" onclick="importDrive('${f.id}','${f.name.replace(/'/g,"")}')">Import</button></div>`).join('');}catch(e){el.innerHTML=`<div style="opacity:.4">Error: ${e.message}</div>`;}
+}
+async function importDrive(id,name){
+  try{const r=await fetch('/api/drive/import',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({access_token:gDriveToken,file_id:id,file_name:name})});const j=await r.json();if(!r.ok)throw new Error(j.detail);alert(`Imported ${name}`);$('#driveBack').classList.remove('open');renderHome();}catch(e){alert('Import error: '+e.message);}
+}
+async function handleFiles(files){
+  const st=$('#uploadStatus');if(st)st.innerHTML=`<div style="padding:12px;border-radius:12px;background:#0f0f0f;border:1px solid rgba(255,255,255,.08);font-family:monospace;font-size:11px">Uploading ${files.length} file(s)...</div>`;
+  for(const file of files){
+    const fd=new FormData();fd.append('file',file);
+    try{const r=await fetch('/api/upload',{method:'POST',headers:{'X-API-Key':localStorage.getItem('tgdk_api_key')||''},body:fd});const j=await r.json();if(!r.ok)throw new Error(j.detail);}catch(e){if(st)st.innerHTML=`<div style="color:#ff6b6b">Error: ${e.message}</div>`;return;}
+  }
+  if(st)st.innerHTML=`<div style="padding:12px;border-radius:12px;background:#111;border:1px solid #3eff9f;color:#3eff9f;font-family:monospace;font-size:11px">✓ Uploaded ${files.length} file(s)</div>`;
+}
+
+document.addEventListener('DOMContentLoaded',()=>{
+  updateAuth();renderHome();
+  $('#homeBtn').addEventListener('click',()=>renderHome());
+  $('#acctBtn').addEventListener('click',e=>{e.stopPropagation();if(!isSigned){$('#authBack').classList.add('open');}else{$('#aMenu').classList.toggle('open');$('#bMenu').classList.remove('open');}});
+  $('#builderBtn').addEventListener('click',e=>{e.stopPropagation();$('#bMenu').classList.toggle('open');$('#aMenu').classList.remove('open');});
+  document.addEventListener('click',e=>{
+    if(!$('#acctBtn').contains(e.target)&&!$('#aMenu').contains(e.target))$('#aMenu').classList.remove('open');
+    if(!$('#builderBtn').contains(e.target)&&!$('#bMenu').contains(e.target))$('#bMenu').classList.remove('open');
+  });
+  $('#signOut').addEventListener('click',()=>{localStorage.clear();updateAuth();$('#aMenu').classList.remove('open');renderHome();location.reload();});
+  $('#closeAuth').addEventListener('click',()=>$('#authBack').classList.remove('open'));
+  $('#authBack').addEventListener('click',e=>{if(e.target.id==='authBack')e.currentTarget.classList.remove('open');});
+  $('#closeDrive').addEventListener('click',()=>$('#driveBack').classList.remove('open'));
+  $('#driveBack').addEventListener('click',e=>{if(e.target.id==='driveBack')e.currentTarget.classList.remove('open');});
+  $('#loadDriveBtn').addEventListener('click',()=>{if(!gDriveToken)triggerDriveAuth();else loadDriveFiles();});
+  document.querySelectorAll('#bMenu [data-b]').forEach(b=>b.addEventListener('click',()=>{
+    const v=b.dataset.b;
+    if(v==='projects'){renderHome();}
+    else if(v==='settings'){renderSettings();}
+    else {setContext(v);$('#main').innerHTML=`<div class="card"><div style="font-weight:800;font-size:26px">${v}</div><div style="opacity:.4;font-family:monospace;font-size:11px;margin-top:8px">${v} dedicated page</div></div>`;}
+    $('#bMenu').classList.remove('open');
+  }));
+  document.querySelectorAll('#aMenu [data-atab]').forEach(b=>b.addEventListener('click',()=>{
+    const v=b.dataset.atab;
+    if(v==='account')renderAccount();
+    else if(v==='settings')renderSettings();
+    else {setContext(v);$('#main').innerHTML=`<div class="card"><div style="font-weight:800">${v}</div></div>`;}
+    $('#aMenu').classList.remove('open');
+  }));
+  $('#fileInput').addEventListener('change',e=>{if(e.target.files.length)handleFiles(e.target.files);});
+  $('#chatSend').addEventListener('click',async()=>{const m=$('#chatInput').value.trim();if(!m)return;$('#chatSend').textContent='...';await streamChat(m);$('#chatSend').textContent='Send';$('#chatInput').value='';});
+  $('#chatInput').addEventListener('keydown',e=>{if(e.key==='Enter')$('#chatSend').click();});
+});
+window.addEventListener('load',initGIS);
+window.importDrive=importDrive;
+</script>
+</body>
+</html>

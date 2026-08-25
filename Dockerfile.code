@@ -1,0 +1,11 @@
+FROM python:3.11-slim
+WORKDIR /app
+RUN apt-get update && apt-get install -y git curl ffmpeg && rm -rf /var/lib/apt/lists/*
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+COPY . .  # <-- entire BFM repo, index.html, fix_chat.js, everything you upload
+ENV PORT=8080
+EXPOSE 8080
+# Only 3 required:
+# fly secrets set OPENROUTER_API_KEY=... RESEND_API_KEY=... GOOGLE_CLIENT_ID=...
+CMD ["sh", "-c", "uvicorn server:app --host 0.0.0.0 --port ${PORT}"]

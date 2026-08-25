@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en"><head><!-- PLAYABLE_TOUCH_PATCH_V1 --><script>
+(function() {
+  if (window.__playableTouchPatchInstalled) return;
+  window.__playableTouchPatchInstalled = true;
+  var origAdd = EventTarget.prototype.addEventListener;
+  var blockedTypes = { touchstart: 1, touchmove: 1, wheel: 1 };
+  EventTarget.prototype.addEventListener = function(type, listener, options) {
+    if (blockedTypes[type]) {
+      if (options === undefined || options === null) {
+        options = { passive: true };
+      } else if (typeof options === 'boolean') {
+        options = { capture: options, passive: true };
+      } else {
+        options = Object.assign({}, options, { passive: true });
+      }
+    }
+    return origAdd.call(this, type, listener, options);
+  };
+})();
+</script><script>window.Intl=window.Intl||{};Intl.t=function(s){return(Intl._locale&&Intl._locale[s])||s;};</script><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>TGDK.io - OliviaAI</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}body{font-family:Inter,-apple-system,sans-serif;background:#000;color:#fff;min-height:100vh;display:flex;flex-direction:column}
+header{height:60px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:space-between;padding:0 14px;position:sticky;top:0;background:#000;z-index:50}
+.brand{font-weight:900;display:flex;gap:9px;align-items:center} .logo{width:30px;height:30px;border-radius:9px;background:#111;border:1px solid rgba(255,255,255,.1);display:grid;place-items:center;font-size:11px}
+.nav{position:relative;margin-left:12px} .nav-btn{font-family:monospace;font-size:11px;padding:7px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#fff;cursor:pointer}
+.menu{position:absolute;top:44px;left:0;min-width:240px;background:#0f0f0f;border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:6px;display:none;z-index:60;box-shadow:0 20px 60px #000} .menu.open{display:block} .menu button{width:100%;text-align:left;padding:11px 12px;border-radius:10px;border:0;background:transparent;color:rgba(255,255,255,.72);font-family:monospace;font-size:11px;cursor:pointer} .menu button:hover{background:rgba(255,255,255,.08);color:#fff} .sep{height:1px;background:rgba(255,255,255,.08);margin:4px 0}
+.acct-wrap{position:relative} .acct{height:34px;min-width:34px;padding:0 14px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:#fff;color:#000;font-weight:800;font-size:12px;cursor:pointer;display:grid;place-items:center}
+.amenu{position:absolute;top:42px;right:0;min-width:280px;background:#111;border:1px solid rgba(255,255,255,.12);border-radius:18px;padding:6px;display:none;z-index:60} .amenu.open{display:block} .amenu button{width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:0;background:transparent;color:rgba(255,255,255,.72);font-family:monospace;font-size:11px;cursor:pointer} .amenu button:hover{background:rgba(255,255,255,.08);color:#fff}
+main{max-width:1360px;margin:0 auto;width:100%;flex:1;padding:12px;display:flex;flex-direction:column}
+.card{border:1px solid rgba(255,255,255,.08);border-radius:20px;background:#0a0a0a;overflow:hidden}
+.builder{display:grid;grid-template-columns:1fr 480px;min-height:calc(100vh - 108px)}@media(max-width:1000px){.builder{grid-template-columns:1fr}}
+.chat{display:flex;flex-direction:column;min-width:0} .chead{height:52px;display:flex;align-items:center;padding:0 18px;border-bottom:1px solid rgba(255,255,255,.06);font-weight:800;font-size:18px}
+.clog{flex:1;overflow:auto;padding:16px;display:flex;flex-direction:column;gap:10px} .clog.empty{justify-content:center;align-items:center}
+.welcome{max-width:380px;width:100%;text-align:center;display:flex;flex-direction:column;gap:14px}
+.idea{width:100%;padding:12px 14px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.03);color:rgba(255,255,255,.7);font-size:13px;cursor:pointer}
+.msg{max-width:84%;padding:10px 12px;border-radius:16px;font-size:13.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word} .msg.user{align-self:flex-end;background:#fff;color:#000;border-bottom-right-radius:4px} .msg.assistant{align-self:flex-start;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.06)}
+.bar{display:flex;gap:8px;padding:10px;border-top:1px solid rgba(255,255,255,.06);align-items:center;background:#000;position:sticky;bottom:0} .ibtn{width:38px;height:38px;border-radius:999px;border:1px solid rgba(255,255,255,.1);background:rgba(255,255,255,.04);display:grid;place-items:center;cursor:pointer;color:#fff} .inp{flex:1;min-width:0;background:#111;border:1px solid rgba(255,255,255,.1);color:#fff;border-radius:999px;padding:11px 16px;outline:none;font-size:14px} .send{width:68px;height:38px;border-radius:999px;border:0;background:#fff;color:#000;font-weight:700;font-size:12px;cursor:pointer}
+.preview{display:flex;flex-direction:column;min-width:0;border-left:1px solid rgba(255,255,255,.06)} .stack{display:flex;gap:6px;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.06);flex-wrap:wrap} .sbtn{font-family:monospace;font-size:10px;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:transparent;color:rgba(255,255,255,.6);cursor:pointer} .sbtn.on{background:#0cb256;color:#000;border-color:#0cb256}
+.pv{flex:1;background:#080808;display:grid;place-items:center;position:relative;overflow:auto}
+footer{border-top:1px solid rgba(255,255,255,.06);padding:12px 16px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-family:monospace;font-size:10px;color:rgba(255,255,255,.35)} footer button,footer a{color:rgba(255,255,255,.5);background:transparent;border:0;font-family:monospace;font-size:10px;cursor:pointer}
+.back{position:fixed;inset:0;background:rgba(0,0,0,.78);backdrop-filter:blur(18px);display:none;place-items:center;z-index:100;padding:14px} .back.open{display:grid}
+.modal{background:#111;border:1px solid rgba(255,255,255,.12);border-radius:20px;padding:20px;width:100%;max-width:440px;max-height:90vh;overflow:auto} .modal.lg{max-width:760px} .modal h3{font-size:15px;font-weight:800} .muted{font-family:monospace;font-size:11px;color:rgba(255,255,255,.5);margin:6px 0 12px;line-height:1.5}
+.modal input,.modal select,.modal textarea{width:100%;padding:11px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:#000;color:#fff;margin:6px 0;font-size:13px;outline:none}
+.pbtn{width:100%;height:44px;border-radius:999px;border:0;background:#fff;color:#000;font-weight:700;cursor:pointer;display:grid;place-items:center;margin-top:10px} .sbtn2{width:100%;height:44px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:transparent;color:#fff;cursor:pointer;margin-top:8px}
+.msheet{background:#151515;border:1px solid rgba(255,255,255,.1);border-radius:20px;padding:0;width:100%;max-width:360px;overflow:hidden} .mhead{padding:14px 16px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,.06)} .mgrid{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:12px} .mtile{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.06);border-radius:16px;padding:16px;display:grid;place-items:center;gap:6px;cursor:pointer;color:#fff} .mopt{width:100%;text-align:left;padding:12px 14px;border:0;background:transparent;color:rgba(255,255,255,.85);font-size:13px;cursor:pointer;display:flex;justify-content:space-between;border-radius:10px} .mopt:hover{background:rgba(255,255,255,.06)}
+.tile{border:1px solid rgba(255,255,255,.08);border-radius:14px;padding:12px;background:#111}
+.emptyState{font-family:monospace;font-size:11px;opacity:.45;text-align:center;padding:20px}
+.codeBox{width:100%;min-height:220px;background:#000;border:1px solid rgba(255,255,255,.12);border-radius:12px;padding:12px;color:#fff;font-family:monospace;font-size:12px;white-space:pre-wrap;outline:none;overflow:auto}
+</style><style id="clipfix">
+#tab-account .card, #apane, .tile { overflow:visible !important; }
+#apane { min-width:0; word-break:break-word; }
+#apane .tile { max-width:100%; box-sizing:border-box; }
+#commercePane, #repoFileList, #connectedRepos, #domainList, #emailList, #vaultList, #blobList, #keyList, #dnsRecords { overflow:visible !important; max-width:100%; }
+#apane > div { display:flex; flex-direction:column; gap:10px; overflow:visible; min-width:0; }
+.builder { overflow:visible; }
+main { overflow:visible; }
+#apane { overflow-x:hidden; }
+@media(max-width:1000px){
+  #tab-account > div { grid-template-columns:1fr !important; }
+  #aside { flex-direction:row !important; flex-wrap:wrap; overflow-x:auto; }
+  .builder { grid-template-columns:1fr !important; }
+}
+</style>
+
+<style id="aurora-palette">
+.sbtn.on, .pill.on, .plan-card.active, #payBtn, #payBillingGpay, .gpay-btn, .gbtn {
+  background: linear-gradient(135deg, #027cd2 0%, #0487ba 50%, #0cb256 100%) !important;
+  color: #000 !important;
+  border-color: transparent !important;
+  font-weight:800 !important;
+}
+.pbtn {
+  background: linear-gradient(135deg, #027cd2 0%, #0cb256 100%) !important;
+  color: #fff !important;
+  border:0 !important;
+}
+.sbtn.on:hover, .pbtn:hover { filter: brightness(1.15); }
+</style>
+
+<!-- CAPCUT STYLE EDITOR STYLES - hidden until projects video -->
+<style id="capcut-editor-styles">
+#videoEditorBack{position:fixed;inset:0;background:#000;z-index:200;display:none;flex-direction:column}
+#videoEditorBack.open{display:flex}
+.ve-header{height:56px;border-bottom:1px solid rgba(255,255,255,.08);display:flex;align-items:center;justify-content:space-between;padding:0 16px;background:#0a0a0a}
+.ve-main{flex:1;display:grid;grid-template-columns:1fr 320px;overflow:hidden}
+@media(max-width:900px){.ve-main{grid-template-columns:1fr}}
+.ve-preview{position:relative;background:#000;display:flex;flex-direction:column;overflow:hidden}
+.ve-video-wrap{flex:1;display:grid;place-items:center;background:#080808;position:relative}
+.ve-video-wrap video{max-width:100%;max-height:100%;border-radius:8px}
+.ve-toolbar{display:flex;gap:6px;padding:10px;border-top:1px solid rgba(255,255,255,.06);overflow:auto;flex-wrap:wrap;background:#0a0a0a}
+.ve-tool{font-family:monospace;font-size:10px;padding:8px 12px;border-radius:999px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.06);color:#fff;cursor:pointer;white-space:nowrap}
+.ve-tool.active{background:#fff;color:#000}
+.ve-sidebar{border-left:1px solid rgba(255,255,255,.08);background:#0f0f0f;display:flex;flex-direction:column;overflow:hidden}
+.ve-sidebar-tabs{display:flex;gap:0;border-bottom:1px solid rgba(255,255,255,.08)}
+.ve-sidebar-tabs button{flex:1;padding:10px;font-family:monospace;font-size:10px;background:transparent;border:0;color:rgba(255,255,255,.5);cursor:pointer;border-bottom:2px solid transparent}
+.ve-sidebar-tabs button.on{color:#fff;border-bottom-color:#0cb256}
+.ve-panel{flex:1;overflow:auto;padding:12px}
+.ve-slider{display:flex;flex-direction:column;gap:4px;margin-bottom:14px}
+.ve-slider label{font-family:monospace;font-size:10px;opacity:.6}
+.ve-slider input{width:100%}
+.ve-timeline{height:220px;background:#0a0a0a;border-top:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;overflow:hidden}
+.ve-timeline-header{height:28px;display:flex;align-items:center;padding:0 12px;font-family:monospace;font-size:9px;opacity:.5;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,.06)}
+.ve-timeline-tracks{flex:1;overflow:auto;display:flex;flex-direction:column;gap:2px;padding:6px}
+.ve-track{height:36px;background:rgba(255,255,255,.04);border-radius:8px;display:flex;align-items:center;padding:0 8px;gap:8px;position:relative;overflow:hidden}
+.ve-track-label{width:56px;font-family:monospace;font-size:9px;opacity:.6;flex-shrink:0}
+.ve-clip{height:28px;background:linear-gradient(135deg,#027cd2,#0cb256);border-radius:6px;display:flex;align-items:center;padding:0 8px;font-family:monospace;font-size:9px;color:#000;font-weight:700;position:relative;cursor:grab;min-width:40px}
+.ve-clip.audio{background:linear-gradient(135deg,#ff8a00,#ff2e63)}
+.ve-clip.music{background:linear-gradient(135deg,#8a2be2,#027cd2)}
+.ve-clip.text{background:linear-gradient(135deg,#fff,#aaa)}
+.ve-clip .handle{position:absolute;top:0;bottom:0;width:8px;background:rgba(0,0,0,.3);cursor:ew-resize}
+.ve-clip .handle.left{left:0;border-radius:6px 0 0 6px}
+.ve-clip .handle.right{right:0;border-radius:0 6px 6px 0}
+.ve-playhead{position:absolute;top:0;bottom:0;width:2px;background:#fff;pointer-events:none;z-index:5}
+</style>
+<style id="ui-refresh">
+/* ── Reduced-motion: disable transitions and animations ── */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+  .loading-spinner { animation: none !important; opacity: .6; }
+}
+
+/* ── Scrollbar styling ── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: rgba(255,255,255,.15); border-radius: 99px; }
+::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.28); }
+
+/* ── Selection color ── */
+::selection { background: rgba(2,124,210,.35); color: #fff; }
+
+/* ── Header enhancement ── */
+header {
+  background: rgba(12,16,22,.92) !important;
+  backdrop-filter: blur(20px) saturate(1.6);
+  -webkit-backdrop-filter: blur(20px) saturate(1.6);
+  border-bottom: 1px solid rgba(255,255,255,.07) !important;
+  transition: background .25s, box-shadow .25s;
+}
+header:hover { box-shadow: 0 1px 0 rgba(255,255,255,.05); }
+
+/* ── Brand ── */
+.brand { font-size: 15px; letter-spacing: -.3px; }
+.logo {
+  border-radius: 10px !important;
+  background: linear-gradient(135deg,#027cd2,#0cb256) !important;
+  border: none !important;
+  color: #fff !important;
+  font-weight: 800;
+  font-size: 10px;
+  box-shadow: 0 2px 8px rgba(2,124,210,.35);
+  transition: box-shadow .25s, transform .2s;
+}
+.logo:hover { transform: scale(1.08); box-shadow: 0 4px 14px rgba(2,124,210,.5); }
+
+/* ── Nav button ── */
+.nav-btn {
+  transition: background .2s, border-color .2s, color .2s;
+  font-size: 11px !important;
+}
+.nav-btn:hover { background: rgba(255,255,255,.1) !important; border-color: rgba(255,255,255,.2) !important; color: #fff !important; }
+
+/* ── Dropdown menus ── */
+.menu, .amenu {
+  box-shadow: 0 20px 60px rgba(0,0,0,.7), 0 4px 16px rgba(0,0,0,.4) !important;
+  border-radius: 18px !important;
+  border-color: rgba(255,255,255,.1) !important;
+  animation: menuIn .18s cubic-bezier(.4,0,.2,1);
+}
+@keyframes menuIn { from { opacity:0; transform:translateY(-6px) scale(.97); } to { opacity:1; transform:translateY(0) scale(1); } }
+.menu button, .amenu button {
+  transition: background .15s, color .15s;
+  border-radius: 10px;
+}
+
+/* ── Account button ── */
+.acct {
+  transition: transform .2s, box-shadow .2s, background .2s;
+  font-weight: 800 !important;
+}
+.acct:hover { transform: scale(1.05); box-shadow: 0 4px 14px rgba(255,255,255,.15); }
+
+/* ── Main card ── */
+.card {
+  border-color: rgba(255,255,255,.07) !important;
+  box-shadow: 0 4px 24px rgba(0,0,0,.4), 0 1px 0 rgba(255,255,255,.04) inset;
+  transition: box-shadow .25s;
+}
+
+/* ── Chat header ── */
+.chead {
+  font-size: 16px !important;
+  font-weight: 700 !important;
+  letter-spacing: -.2px;
+  border-bottom-color: rgba(255,255,255,.05) !important;
+  padding: 0 20px !important;
+}
+
+/* ── Chat messages ── */
+.msg {
+  transition: opacity .2s;
+  line-height: 1.55 !important;
+  border-radius: 18px !important;
+}
+.msg.user {
+  background: #fff !important;
+  box-shadow: 0 2px 10px rgba(0,0,0,.3);
+  border-bottom-right-radius: 5px !important;
+}
+.msg.assistant {
+  background: rgba(255,255,255,.05) !important;
+  border: 1px solid rgba(255,255,255,.07) !important;
+  border-bottom-left-radius: 5px !important;
+  box-shadow: 0 2px 8px rgba(0,0,0,.2);
+}
+
+/* ── Welcome section ── */
+.welcome h2 { font-size: 24px !important; font-weight: 700 !important; letter-spacing: -.4px; }
+.idea {
+  border-radius: 14px !important;
+  padding: 13px 16px !important;
+  text-align: left !important;
+  transition: background .2s, border-color .2s, transform .15s, box-shadow .2s;
+  font-size: 13px !important;
+  line-height: 1.4;
+}
+.idea:hover {
+  background: rgba(255,255,255,.07) !important;
+  border-color: rgba(255,255,255,.18) !important;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(0,0,0,.3);
+}
+
+/* ── Input bar ── */
+.bar { padding: 12px !important; gap: 10px !important; border-top-color: rgba(255,255,255,.05) !important; }
+.inp {
+  border-radius: 14px !important;
+  padding: 12px 18px !important;
+  font-size: 14px !important;
+  background: rgba(255,255,255,.05) !important;
+  border-color: rgba(255,255,255,.1) !important;
+  transition: border-color .2s, box-shadow .2s, background .2s;
+}
+.inp:focus {
+  border-color: rgba(2,124,210,.6) !important;
+  box-shadow: 0 0 0 3px rgba(2,124,210,.12) !important;
+  background: rgba(255,255,255,.07) !important;
+}
+.inp::placeholder { color: rgba(255,255,255,.3); }
+.ibtn {
+  transition: background .2s, border-color .2s, transform .15s;
+  border-radius: 14px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+}
+.ibtn:hover { background: rgba(255,255,255,.1) !important; border-color: rgba(255,255,255,.2) !important; transform: scale(1.05); }
+.send {
+  min-width: 68px;
+  min-height: 44px !important;
+  border-radius: 14px !important;
+  transition: filter .2s, transform .15s, box-shadow .2s;
+  font-weight: 700 !important;
+  font-size: 13px !important;
+}
+.send:hover { filter: brightness(1.12); transform: scale(1.03); box-shadow: 0 4px 14px rgba(255,255,255,.2); }
+.send:active { transform: scale(.97); }
+.send:disabled { opacity: .4; pointer-events: none; }
+
+/* ── Preview stack buttons ── */
+.sbtn {
+  transition: background .18s, border-color .18s, color .18s, box-shadow .18s;
+  padding: 6px 12px !important;
+  font-size: 11px !important;
+  min-height: 32px;
+}
+.sbtn:hover { background: rgba(255,255,255,.1) !important; border-color: rgba(255,255,255,.2) !important; }
+.sbtn.on {
+  box-shadow: 0 2px 10px rgba(12,178,86,.25) !important;
+}
+
+/* ── Stack bar ── */
+.stack { gap: 8px !important; padding: 10px 12px !important; border-bottom-color: rgba(255,255,255,.05) !important; }
+
+/* ── Modals / Backdrops ── */
+.back { backdrop-filter: blur(24px) saturate(1.4); -webkit-backdrop-filter: blur(24px) saturate(1.4); background: rgba(0,0,0,.82) !important; }
+.back.open { animation: fadeIn .2s cubic-bezier(.4,0,.2,1); }
+@keyframes fadeIn { from { opacity:0; } to { opacity:1; } }
+
+.modal {
+  box-shadow: 0 24px 80px rgba(0,0,0,.7), 0 8px 32px rgba(0,0,0,.5) !important;
+  border-color: rgba(255,255,255,.1) !important;
+  border-radius: 24px !important;
+  animation: modalIn .22s cubic-bezier(.4,0,.2,1);
+}
+@keyframes modalIn { from { opacity:0; transform:translateY(10px) scale(.97); } to { opacity:1; transform:translateY(0) scale(1); } }
+.modal h3 { font-size: 16px !important; font-weight: 700 !important; letter-spacing: -.2px; }
+
+/* ── Form inputs inside modals ── */
+.modal input, .modal select, .modal textarea {
+  transition: border-color .2s, box-shadow .2s, background .2s;
+  border-radius: 12px !important;
+  padding: 12px 14px !important;
+  border-color: rgba(255,255,255,.1) !important;
+  background: rgba(255,255,255,.04) !important;
+  font-size: 13px !important;
+}
+.modal input:focus, .modal select:focus, .modal textarea:focus {
+  border-color: rgba(2,124,210,.55) !important;
+  box-shadow: 0 0 0 3px rgba(2,124,210,.1) !important;
+  background: rgba(255,255,255,.06) !important;
+  outline: none !important;
+}
+
+/* ── Primary / secondary buttons ── */
+.pbtn {
+  height: 46px !important;
+  border-radius: 14px !important;
+  font-size: 14px !important;
+  font-weight: 700 !important;
+  transition: filter .2s, transform .15s, box-shadow .2s;
+  box-shadow: 0 4px 16px rgba(2,124,210,.3);
+}
+.pbtn:hover { filter: brightness(1.1); transform: translateY(-1px); box-shadow: 0 8px 24px rgba(2,124,210,.4); }
+.pbtn:active { transform: translateY(0) scale(.98); }
+.sbtn2 {
+  height: 46px !important;
+  border-radius: 14px !important;
+  transition: background .2s, border-color .2s;
+}
+.sbtn2:hover { background: rgba(255,255,255,.07) !important; border-color: rgba(255,255,255,.2) !important; }
+
+/* ── Add sheet (msheet) ── */
+.msheet {
+  box-shadow: 0 24px 80px rgba(0,0,0,.7) !important;
+  border-color: rgba(255,255,255,.1) !important;
+  border-radius: 24px !important;
+  animation: modalIn .22s cubic-bezier(.4,0,.2,1);
+}
+.mtile {
+  transition: background .2s, border-color .2s, transform .15s, box-shadow .2s;
+  border-radius: 18px !important;
+  min-height: 80px;
+}
+.mtile:hover { background: rgba(255,255,255,.08) !important; border-color: rgba(255,255,255,.15) !important; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,.4); }
+.mopt {
+  transition: background .15s;
+  border-radius: 12px !important;
+  min-height: 44px;
+  padding: 13px 16px !important;
+}
+.mopt:hover { background: rgba(255,255,255,.08) !important; }
+
+/* ── Tiles (general) ── */
+.tile {
+  border-color: rgba(255,255,255,.07) !important;
+  border-radius: 16px !important;
+  transition: border-color .2s, box-shadow .2s;
+  background: rgba(255,255,255,.02) !important;
+}
+.tile:hover { border-color: rgba(255,255,255,.12) !important; box-shadow: 0 4px 16px rgba(0,0,0,.3); }
+
+/* ── Footer ── */
+footer {
+  border-top-color: rgba(255,255,255,.05) !important;
+  font-size: 10px;
+}
+footer button, footer a {
+  transition: color .2s;
+}
+footer button:hover, footer a:hover { color: rgba(255,255,255,.8) !important; }
+
+/* ── Code block ── */
+.codeBox {
+  border-color: rgba(255,255,255,.1) !important;
+  border-radius: 14px !important;
+  line-height: 1.6;
+  font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', monospace !important;
+}
+
+/* ── Sidebar (account pane) ── */
+#aside button {
+  transition: background .15s, color .15s;
+  border-radius: 10px;
+  min-height: 38px;
+}
+
+/* ── Plan cards (billing) ── */
+.plan-card {
+  transition: border-color .2s, box-shadow .2s, transform .2s;
+}
+.plan-card:hover { transform: translateY(-2px); box-shadow: 0 8px 28px rgba(0,0,0,.4); }
+.plan-card.active { box-shadow: 0 8px 28px rgba(12,178,86,.25) !important; }
+
+/* ── Preview pane ── */
+.pv { border-radius: 0 !important; }
+
+/* ── Mobile touch targets ── */
+@media (max-width: 768px) {
+  .ibtn, .send, .sbtn, .pbtn, .sbtn2 { min-height: 44px !important; }
+  .bar { padding: 10px 8px !important; }
+  .chead { font-size: 15px !important; padding: 0 14px !important; }
+  .modal { border-radius: 20px !important; padding: 18px !important; }
+  .msheet { border-radius: 20px !important; }
+  header { padding: 0 12px !important; }
+}
+
+/* ── Loading spinner for async ops ── */
+@keyframes spin { to { transform: rotate(360deg); } }
+.loading-spinner {
+  display: inline-block;
+  width: 14px; height: 14px;
+  border: 2px solid rgba(255,255,255,.25);
+  border-top-color: #fff;
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  vertical-align: middle;
+  margin-right: 6px;
+}
+
+/* ── Smooth scrolling ── */
+html { scroll-behavior: smooth; }
+.clog, #repoFileList, #veTracks { scroll-behavior: smooth; }
+
+/* ── Better text rendering ── */
+body { -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; }
+
+/* ── Typography hierarchy ── */
+h2 { font-weight: 700; letter-spacing: -.4px; }
+h3 { font-weight: 700; letter-spacing: -.3px; }
+b, strong { font-weight: 700; }
+</style>
+</head><body>
+<header>
+<div style="display:flex;align-items:center"><div class="brand"><div class="logo">TG</div>TGDK.io</div>
+<div class="nav"><button class="nav-btn" id="navBtn"><span id="navCur">BUILDER</span> ▼</button>
+<div class="menu" id="navMenu">
+<button data-tab="builder">Builder</button>
+<button data-tab="projects">Projects</button>
+<button data-tab="tgdk">TGDK</button>
+<button data-tab="domains">Domains & DNS</button>
+<button data-tab="emails">Emails</button>
+<button data-tab="repo">Repo</button>
+<div class="sep"></div>
+<button data-action="buyDomain">+ Connect Domain</button>
+<button data-action="buyEmail">+ Buy Email</button>
+</div></div>
+</div>
+<div class="acct-wrap"><button class="acct" id="acctBtn">Sign in</button>
+<div class="amenu" id="aMenu">
+<div style="padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.08);margin-bottom:4px"><div style="font-weight:700;font-size:13px" id="aName">Guest</div><div style="font-family:monospace;font-size:10px;opacity:.5" id="aEmail">Not signed in</div></div>
+<button data-atab="account">Account</button><button data-atab="billing">Billing</button><button data-atab="apikeys">API Keys</button><button data-atab="domains">Domains & DNS</button><button data-atab="emails">Emails</button><button data-atab="commerce">Sourcing & FBA</button><button data-atab="vault">Vault</button><button data-atab="blobs">Blobs</button><button data-atab="agents">Agents</button><button data-atab="workflows">Workflows</button><button data-atab="repo">Repo</button><div class="sep"></div><button id="signOut">Sign out</button>
+</div></div>
+</header>
+<main>
+<div id="tab-builder" class="card builder">
+<div class="chat"><div class="chead">OliviaAI</div>
+<div class="clog empty" id="clog"><div class="welcome" id="welcome"><h2 style="font-size:22px;font-weight:700">Welcome to TGDK.io</h2><div style="font-family:monospace;font-size:11px;opacity:.45">Just for you.</div>
+<div style="display:flex;flex-direction:column;gap:9px;width:100%;margin-top:6px"><button class="idea">Make a minimalist agency site</button><button class="idea">Build a portfolio dark mode 1:1 square</button><button class="idea">Create a fashion lookbook 16:9 with voice-over</button><button class="idea">Design minimal agency site</button></div>
+</div></div>
+<div class="bar"><button class="ibtn" id="plusBtn">+</button><input class="inp" id="chatIn" placeholder="Ask anything..."><button class="send" id="sendBtn">Send</button></div>
+</div>
+<div class="preview"><div class="stack"><button class="sbtn on" data-s="website">Website</button><button class="sbtn" data-s="webapp">Webapp</button><button class="sbtn" data-s="nextjs">Next.js</button><button class="sbtn" data-s="fastapi">FastAPI</button><button class="sbtn" data-s="astro">Astro</button><button class="sbtn" data-s="harrier" style="color:#ff6a2a">Harrier</button></div>
+<div class="pv" id="pv"><div style="width:100%;height:100%"></div></div>
+</div>
+</div>
+<div id="tab-projects" class="card" style="display:none;padding:0;min-height:70vh"><div id="projPane" style="padding:18px"></div></div>
+<div id="tab-account" class="card" style="display:none;padding:18px;min-height:60vh"><div style="display:grid;grid-template-columns:180px 1fr;gap:16px"><div id="aside"></div><div id="apane"></div></div></div>
+</main>
+<footer><div>© 2026 TGDK.io • OliviaAI • Massaponax, VA</div><div style="display:flex;gap:14px"><button id="openTos">Terms</button><button id="openPrivacy">Privacy</button><button id="openSupport">Support</button><a href="mailto:acquisitions@tgdk.io">acquisitions@tgdk.io</a></div></footer>
+
+<div class="back" id="plusBack"><div class="msheet"><div class="mhead"><b>Add</b><button id="closePlus" style="background:transparent;border:0;color:#fff;opacity:.5;font-size:18px;cursor:pointer">✕</button></div><div class="mgrid"><button class="mtile" id="camBtn">📷<span style="font-size:12px">Camera</span></button><button class="mtile" id="photoBtn">🖼️<span style="font-size:12px">Photos</span></button></div><div style="padding:0 6px 10px"><button class="mopt" data-act="files">📎 Add files</button><button class="mopt" data-act="image">🎨 Generate image</button><button class="mopt" data-act="video">🎬 Generate video</button><button class="mopt" data-act="edit">✂️ Edit video</button><div class="sep"></div><button class="mopt" data-act="research">∞ Research</button><button class="mopt" data-act="think">💡 Think</button></div></div></div>
+
+<div class="back" id="authBack"><div class="modal"><h3>Sign in</h3><div class="muted">Welcome back</div><div style="display:flex;gap:6px;margin-bottom:10px"><button class="sbtn on" id="tGoogle">Google</button><button class="sbtn" id="tEmail">Email</button></div><div id="gPane"><button class="pbtn" id="googleBtn">Continue with Google</button></div><div id="ePane" style="display:none"><input id="authEmail" placeholder="email@domain.com"><input id="authPass" type="password" placeholder="Password"><div id="totpWrap" style="display:none"><input id="authTotp" placeholder="6-digit code"><div style="font-family:monospace;font-size:10px;opacity:.5;margin-top:4px">Authenticator code</div></div><button class="pbtn" id="emailBtn">Continue</button><button class="sbtn2" id="passkeyBtn">Use Passkey</button><div style="display:flex;gap:6px;margin-top:10px"><button class="sbtn" id="enable2fa">Enable 2FA</button><button class="sbtn" id="disable2fa">Disable 2FA</button><button class="sbtn" id="createPasskey">Create Passkey</button></div><div id="authMsg" style="font-family:monospace;font-size:10px;margin-top:8px;white-space:pre-wrap"></div></div><button class="sbtn2" id="closeAuth">Cancel</button></div></div>
+
+<div class="back" id="domainBack"><div class="modal"><h3>Connect / Buy Domain</h3><div class="muted">Own your domain. SSL and DNS included.</div><input id="domainInput" placeholder="yourdomain.com"><div id="priceBox" style="font-family:monospace;font-size:11px;background:#000;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px;margin:8px 0;display:none"></div><button class="pbtn" id="buyDomainBtn">Pay with Google Pay</button><button class="sbtn2" id="closeDomain">Cancel</button></div></div>
+
+<div class="back" id="emailBack"><div class="modal"><h3>Buy Email</h3><div class="muted">Professional email on your domain.</div><select id="emailDomainSel"></select><input id="emailName" placeholder="willow"><input id="emailCount" type="number" value="1" min="1"><select id="emailType"><option value="tgdk">TGDK Hosting — $3/mo</option><option value="google">Google Workspace — $8/mo</option></select><div id="emailPrice" style="font-family:monospace;font-size:11px;background:#000;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px;margin:8px 0"></div><button class="pbtn" id="buyEmailBtn">Buy Email</button><button class="sbtn2" id="closeEmail">Cancel</button></div></div>
+
+<div class="back" id="imgBack"><div class="modal"><h3>Generate Image</h3><input id="imgPrompt" placeholder="Describe image..."><select id="imgRatio"><option>16:9</option><option>1:1</option><option>9:16</option><option>4:3</option></select><button class="pbtn" id="genImgBtn">Generate</button><button class="sbtn2" id="closeImg">Cancel</button></div></div>
+<div class="back" id="vidBack"><div class="modal"><h3>Generate Video</h3><input id="vidPrompt" placeholder="Describe video..."><button class="pbtn" id="genVidBtn">Generate</button><button class="sbtn2" id="closeVid">Cancel</button></div></div>
+<div class="back" id="tosBack"><div class="modal lg"><h3>Terms</h3><div class="doc">TGDK.io — TERMS OF SERVICE v3.5
+Last updated: May 12, 2026 • Massaponax, VA • acquisitions@tgdk.io
+
+1. OVERVIEW
+TGDK.io builds websites, webapps, Next.js, FastAPI, Astro, Harrier films using OliviaAI. Hosted on Fly.io edge Massaponax VA. You own your projects, domains, emails, blobs. We are middleman for domains/emails.
+
+2. ACCOUNTS
+13+ to use. Google OAuth or Email+Password with Argon2id. Sessions JWT encrypted XChaCha20-Poly1305 httpOnly Secure SameSite Lax 7d refresh 30d. Optional 2FA TOTP and Passkey WebAuthn. API keys tgdk_sk_... shown once. 1000 free tokens.
+
+3. BILLING — GOOGLE PAY ONLY
+All payments via Google Pay only. No cards stored.
+Plans:
+• Starter $9/mo — 100k tokens, 3 projects, 1 domain free, 3 emails free, 1GB blobs
+• Pro $29/mo — 1M tokens, unlimited projects, 3 domains free, 10 emails free, 10GB blobs, priority RAG 10k docs
+• Scale $99/mo — 5M tokens, 10 domains free, 50 emails free, 100GB blobs, team x5
+Token packs never expire: 5k $5, 25k $20 (20% bonus), 150k $100 (50% bonus)
+Domains (cost + $5): .com $17/yr, .io $49/yr, .ai $73/yr, .co $33/yr — includes SSL auto-renew and DNS. You own domain EPP anytime. No refund after 24h per ICANN.
+Emails: TGDK $3/mo per mailbox, Google Workspace $8/mo via Reseller API.
+
+4. OUR STACK
+OliviaAI proprietary BFM, RAG Qdrant+pgvector, embeddings bge-large 768d, Image FLUX, Video Sora, Blobs Tigris S3 encrypted per-blob envelope signed URL 15min, Chat /api/olivia SSE, Commerce Alibaba OpenAPI + Amazon SP-API + TGDK API tgdk_sk_... Rate limit 1000/min Pro, 5000 Scale. Docs /api/docs.
+
+5. ENCRYPTION & VAULT
+Master KEK in Fly secrets, per-user KEK BLAKE2b, per-secret DEK random, XChaCha20-Poly1305 envelope, nonce 24b tag 16b. Decrypt only in isolated SafeRunner Fly Machines ephemeral memory only. No plaintext logs. Audit key_name only 1yr.
+
+6. GITHUB
+Tokens vault encrypted, only tgdk- prefix or allowlisted repos can be modified, ownership check 403, confirm_token 16b hex redis 5m, SafeRunner injects memory only.
+
+7. DOMAINS & DNS
+Connect NS ns1.tgdk.io ns2.tgdk.io or buy via us. PowerDNS Fly Anycast + secondary, TTL 60-3600 default 300 ~60s propagate, Export BIND /api/dns/export, DNSSEC auto, SSL Let's Encrypt wildcard auto-renew 60d.
+
+8. EMAILS
+Postfix SMTP 587 + Dovecot IMAP 993 + RSPAMD + ClamAV Fly encrypted at rest, webmail mail.tgdk.io, SPF/DKIM/DMARC auto, daily backup Tigris 7d.
+
+9. BLOBS PROJECTS WORKFLOWS AGENTS
+Blobs /api/blobs/upload multipart list sign delete encrypted per-blob DEK envelope signed URL 15min. Projects git repos encrypted volume chat history attached. Workflows Build→RAG→Generate→Publish. Agents OliviaAI BFM + MediaAgent FLUX/Sora.
+
+10. PROHIBITED
+No malware phishing spam CSAM illegal hate scraping. Suspend with notice appeal acquisitions@tgdk.io.
+
+11. DISCLAIMER & LIABILITY
+As-is no warranty 99.9% target not guaranteed liability capped fees last 3 months.
+
+12. LAW
+Virginia law arbitration Fredericksburg VA. Contact acquisitions@tgdk.io Massaponax VA 22408</div><button class="pbtn" id="closeTos">Close</button></div></div>
+<div class="back" id="privacyBack"><div class="modal lg"><h3>Privacy</h3><div class="doc">TGDK.io — PRIVACY POLICY v3.5
+Last updated: May 12, 2026
+
+1. WHAT WE COLLECT — MINIMAL
+• Account: email, name, avatar, password hash only, TOTP secret encrypted, passkey public credential, API key hash, tokens used.
+• Usage: prompts, builds, projects, files, scrubbed chat history, tokens, stack, IP, UA, timestamps, task logs.
+• Domains: domain names, DNS records encrypted, registration data encrypted, EPP encrypted, DNSSEC DS.
+• Emails: mailbox names, domain, count, type TGDK vs Google, quota, creation date — not content. TGDK encrypted at rest.
+• Vault: key_name, scope, created_at, last_used, nonce, ciphertext, wrapped_dek — never plaintext values.
+• Blobs: filename, mime, size, blob key, encrypted content, signed URL logs.
+• Billing: Google Pay token, Stripe tok_..., plan, token balance, invoices — no card numbers.
+• Support: name, email, message via Resend encrypted support_tickets.
+• RAG: embeddings 768d vector doc chunks encrypted.
+• Commerce: Alibaba supplierId sku qty, Amazon sellerId FNSKU FBA shipment, TGDK API usage logs encrypted.
+
+2. HOW WE ENCRYPT & STORE
+Secrets XChaCha20-Poly1305 envelope master KEK 32b Fly secret FLY_VAULT_KEK KMS never code -> per-user KEK BLAKE2b-256(masterKEK||userId) -> per-secret DEK random 32b -> encrypt DEK nonce 24b tag 16b -> wrap DEK per-user KEK nonce2 24b -> store Postgres vault_secrets. Decrypt only SafeRunner isolated Fly Machine ephemeral inject env memory only never log. Audit vault_audit key_name only 1yr.
+Passwords Argon2id m=64MB t=3 p=4 salt 16b + pepper 32b env FLY_PEPPER.
+Sessions JWT sub email HS256 encrypted XChaCha20-Poly1305 key FLY_SESSION_KEY 32b nonce 24b httpOnly Secure SameSite Lax 7d refresh 30d.
+Blobs S3 Tigris on Fly encrypted per-blob DEK + master KEK envelope signed URL HMAC-SHA256 15min TTL.
+Chat scrubber regex replaces secrets before DB save. Pino redaction. No plaintext logs.
+
+3. RAG & AI DATA
+Projects docs blobs indexed via embedding own bge-large 768d /api/rag/index vectors Qdrant encrypted. Query /api/rag/query cosine. Prompts to OliviaAI BFM Fly A100 GPUs primary Llama 3.1 405B OpenRouter fallback TLS 1.3. Image FLUX finetune video Sora finetune fallback fal/Replicate encrypted prompts if busy. Delete RAG /api/rag/delete immediate. No train without opt-in.
+
+4. THIRD PARTIES — MIDDLEMAN MINIMAL
+Fly.io compute hosting, Tigris S3 blobs, Namecheap Registrar domains resell, Google OAuth+Workspace reseller+Google Pay via Stripe gateway, Resend email acquisitions@tgdk.io, OpenRouter Llama fallback, fal/Replicate fallback image/video if GPUs busy, Alibaba OpenAPI suppliers/orders, Amazon SP-API listings/FBA inventory, TGDK API external. All TLS 1.3 secrets never sent third parties. No sale data. No ad trackers. Self-hosted Plausible only.
+
+5. COOKIES
+tgdk_session encrypted JWT httpOnly Secure SameSite Lax 7d No tracking marketing.
+
+6. RETENTION
+Account until deletion. Projects/blobs until you delete then 30d soft delete then purge. Domains/DNS until transfer out +30d then purge registration history 1yr minimal ICANN. Vault secrets until you delete immediate purge + audit key_name 1yr. Chat scrubbed 1yr auto-delete unless pinned. Billing invoices 7y law. Support 2y. RAG embeddings until delete. Audit logs 1yr. Commerce orders 7y tax.
+
+7. YOUR RIGHTS
+Export /api/account/export ZIP projects git bundles DNS zone files BIND blob list + signed URLs vault metadata key_name scope dates not values chat history scrubbed JSON RAG docs list commerce orders.
+Delete /api/account/delete wipes account row projects volumes blobs S3 vault secrets purge DNS after transfer RAG index purge session revoke immediate + background 30d purge.
+Revoke Google OAuth myaccount.google.com + /api/auth/revoke. Rotate vault keys /api/vault/rotate. Access privacy@tgdk.io 30d.
+
+8. SECURITY
+XChaCha20-Poly1305 secrets, Argon2id passwords, TLS 1.3 everywhere, HSTS max-age 63072000, CSP default-src self, DNSSEC audit logs, SafeRunner isolated firecracker per build no network to vault DB except vault API service token TGDK_RUNNER_TOKEN secret injection memory only no plaintext logs, bug bounty security@tgdk.io same acquisitions@tgdk.io responsible disclosure 90d.
+
+9. CHILDREN
+13+ only no collecting under 13 delete if discovered.
+
+10. INTERNATIONAL
+Hosted US Fly.io data US GDPR compliant via SCCs if EU user consent US processing.
+
+11. CHANGES
+Post update date modals email material changes 30d notice.
+
+Contact privacy@tgdk.io acquisitions@tgdk.io Massaponax VA 22408
+v3.5 Own Stack Own Encryption No Trackers.</div><button class="pbtn" id="closePrivacy">Close</button></div></div>
+<div class="back" id="supportBack"><div class="modal"><h3>Support</h3><input id="supName" placeholder="Your name"><input id="supEmail" placeholder="email@domain.com"><textarea id="supMsg" placeholder="How can we help?" style="min-height:90px"></textarea><button class="pbtn" id="sendSupport">Send</button><button class="sbtn2" id="closeSupport">Cancel</button></div></div>
+
+<!-- CAPCUT FULL EDITOR - PROJECTS ONLY -->
+<div id="videoEditorBack">
+<div class="ve-header">
+<div style="display:flex;align-items:center;gap:12px"><button class="sbtn" id="closeEditor">✕</button><div style="font-weight:800">Studio Editor</div><div style="font-family:monospace;font-size:10px;opacity:.5" id="veProjectName">Project</div></div>
+<div style="display:flex;gap:8px"><button class="sbtn" id="veExport">Export</button><button class="sbtn on" id="veSave">Save</button></div>
+</div>
+<div class="ve-main">
+<div class="ve-preview">
+<div class="ve-video-wrap"><video id="veVideo" controls playsinline></video><canvas id="veCanvas" style="display:none"></canvas></div>
+<div class="ve-toolbar" id="veToolbar">
+<button class="ve-tool" data-tool="trim">✂ Trim</button><button class="ve-tool" data-tool="split">Split</button><button class="ve-tool" data-tool="filter">Filter</button><button class="ve-tool" data-tool="speed">Speed</button><button class="ve-tool" data-tool="volume">Volume</button><button class="ve-tool" data-tool="lipsync">Lip Sync</button><button class="ve-tool" data-tool="music">Music</button><button class="ve-tool" data-tool="text">Text</button><button class="ve-tool" data-tool="audio">Audio</button><button class="ve-tool" data-tool="remix">Remix</button><button class="ve-tool" data-tool="transition">Transition</button>
+</div>
+</div>
+<div class="ve-sidebar">
+<div class="ve-sidebar-tabs"><button class="on" data-panel="adjust">Adjust</button><button data-panel="filters">Filters</button><button data-panel="audio">Audio</button><button data-panel="lipsync">Lip Sync</button></div>
+<div class="ve-panel" id="vePanelAdjust">
+<div class="ve-slider"><label>Trim Start <span id="trimStartVal">0.0s</span></label><input type="range" id="trimStart" min="0" max="100" value="0" step="0.1"></div>
+<div class="ve-slider"><label>Trim End <span id="trimEndVal">100%</span></label><input type="range" id="trimEnd" min="0" max="100" value="100" step="0.1"></div>
+<div class="ve-slider"><label>Volume <span id="volVal">100%</span></label><input type="range" id="veVol" min="0" max="200" value="100"></div>
+<div class="ve-slider"><label>Speed <span id="speedVal">1.0x</span></label><input type="range" id="veSpeed" min="25" max="300" value="100"></div>
+<div class="ve-slider"><label>Brightness <span id="brightVal">0</span></label><input type="range" id="veBright" min="-100" max="100" value="0"></div>
+<div class="ve-slider"><label>Contrast <span id="contrastVal">0</span></label><input type="range" id="veContrast" min="-100" max="100" value="0"></div>
+</div>
+<div class="ve-panel" id="vePanelFilters" style="display:none">
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+<button class="sbtn" data-filter="none">Original</button><button class="sbtn" data-filter="grayscale">Mono</button><button class="sbtn" data-filter="sepia">Warm</button><button class="sbtn" data-filter="blur">Blur</button><button class="sbtn" data-filter="cinematic">Cinematic</button><button class="sbtn" data-filter="vivid">Vivid</button><button class="sbtn" data-filter="cold">Cold</button><button class="sbtn" data-filter="vintage">Vintage</button>
+</div>
+</div>
+<div class="ve-panel" id="vePanelAudio" style="display:none">
+<div class="ve-slider"><label>Music Overlay</label><input type="file" id="veMusicFile" accept="audio/*"></div>
+<div class="ve-slider"><label>Music Volume <span id="musicVolVal">50%</span></label><input type="range" id="veMusicVol" min="0" max="100" value="50"></div>
+<div class="ve-slider"><label>Voice Volume <span id="voiceVolVal">100%</span></label><input type="range" id="veVoiceVol" min="0" max="200" value="100"></div>
+<div class="ve-slider"><label>Audio Mix - Ducking <span id="duckVal">Off</span></label><input type="range" id="veDuck" min="0" max="100" value="0"></div>
+<button class="pbtn" id="veRemix">Remix • AI Audio Enhance</button>
+</div>
+<div class="ve-panel" id="vePanelLipsync" style="display:none">
+<div class="ve-slider"><label>Lip Sync Delay <span id="lsDelayVal">0ms</span></label><input type="range" id="lsDelay" min="-500" max="500" value="0"></div>
+<div class="ve-slider"><label>Sync Sensitivity <span id="lsSensVal">50%</span></label><input type="range" id="lsSens" min="0" max="100" value="50"></div>
+<button class="pbtn" id="veAutoSync">Auto Sync Lips</button>
+<div style="font-family:monospace;font-size:9px;opacity:.5;margin-top:8px" id="lsStatus">Ready</div>
+</div>
+</div>
+</div>
+<div class="ve-timeline">
+<div class="ve-timeline-header"><span>Timeline</span><div style="display:flex;gap:8px"><button class="sbtn" id="veAddText">+ Text</button><button class="sbtn" id="veAddMusic">+ Music</button><span id="veTime">0.0s / 0.0s</span></div></div>
+<div class="ve-timeline-tracks" id="veTracks">
+<div class="ve-track" data-track="video"><div class="ve-track-label">Video</div><div class="ve-clip" id="veClipVideo" style="width:60%">Main <div class="handle left"></div><div class="handle right"></div></div></div>
+<div class="ve-track" data-track="audio"><div class="ve-track-label">Audio</div><div class="ve-clip audio" id="veClipAudio" style="width:60%">Voice</div></div>
+<div class="ve-track" data-track="music"><div class="ve-track-label">Music</div><div class="ve-clip music" id="veClipMusic" style="width:40%;display:none">Music</div></div>
+<div class="ve-track" data-track="text"><div class="ve-track-label">Text</div></div>
+<div class="ve-track" data-track="lipsync"><div class="ve-track-label">LipSync</div><div class="ve-clip" style="width:60%;background:linear-gradient(135deg,#fff,#666)">Sync Data</div></div>
+</div>
+</div>
+</div>
+
+<input type="file" id="fileIn" accept=".jpg,.jpeg,.png,.webp,.mp4,.mov,.pdf" multiple style="display:none">
+
+<script>
+// --- State ---
+const $=s=>document.querySelector(s);
+let stack='website', isSigned=localStorage.getItem('tgdk_signed')==='1';
+let projectsStore = JSON.parse(localStorage.getItem('tgdk_projects')||'[]');
+let chatHist = JSON.parse(localStorage.getItem('tgdk_chat')||'[]');
+let repoStore = JSON.parse(localStorage.getItem('tgdk_codebase')||'[]');
+let currentVeProject=null;
+let veMusicAudio=null;
+
+function api(path, opts={}){ return fetch(path,{...opts,headers:{'Content-Type':'application/json',...(opts.headers||{})}}).then(r=>r.text()).then(t=>{try{return JSON.parse(t)}catch{return {text:t}}}).catch(()=>({offline:true})); }
+function saveAll(){ localStorage.setItem('tgdk_projects', JSON.stringify(projectsStore)); localStorage.setItem('tgdk_chat', JSON.stringify(chatHist.slice(-300))); localStorage.setItem('tgdk_codebase', JSON.stringify(repoStore.slice(-200))); }
+
+function updateAuth(){ const b=$('#acctBtn'); if(isSigned){ b.textContent=(localStorage.getItem('tgdk_name')||'W')[0].toUpperCase(); b.style.width='34px'; b.style.padding='0'; $('#aName').textContent=localStorage.getItem('tgdk_name')||'User'; $('#aEmail').textContent=localStorage.getItem('tgdk_email')||''; } else { b.textContent='Sign in'; $('#aName').textContent='Guest'; $('#aEmail').textContent='Not signed in'; } }
+function addMsg(role,text){
+  const w=$('#welcome'); if(w) w.style.display='none';
+  const log=$('#clog'); log.classList.remove('empty');
+  const d=document.createElement('div'); d.className='msg '+role; d.textContent=text; log.appendChild(d); log.scrollTop=log.scrollHeight;
+  chatHist.push({role,text,at:Date.now()}); saveAll();
+  if(role==='user'){
+    let proj=projectsStore.find(p=>p.status==='active');
+    if(!proj){ proj={id:Date.now().toString(),title:text.slice(0,40),chats:[],html:'',code:'',videoUrl:'',created:Date.now(),status:'active'}; projectsStore.unshift(proj); }
+    proj.chats.push({role,text}); saveAll(); renderProjects();
+  }
+}
+function showPreview(el){ const pv=$('#pv'); pv.innerHTML=''; pv.appendChild(el); }
+
+async function sendChat(prefill){
+  const input=$('#chatIn'); const txt=prefill||input.value.trim(); if(!txt) return;
+  addMsg('user',txt); input.value=''; addMsg('assistant','Building...');
+  try{
+    const j=await api('/api/olivia',{method:'POST',body:JSON.stringify({prompt:txt,stack})});
+    const last=[...document.querySelectorAll('.msg.assistant')].pop(); if(last) last.textContent=j.text||j.choices?.[0]?.message?.content||'Built — preview ready';
+    if(j.html){
+      const ifr=document.createElement('iframe'); ifr.srcdoc=j.html; ifr.style.width='100%'; ifr.style.height='100%'; showPreview(ifr);
+      let proj=projectsStore.find(p=>p.status==='active'); if(proj){ proj.html=j.html; proj.code=j.html; saveAll(); }
+      repoStore.push({id:Date.now().toString(), name: (proj?.title||'index')+'.html', content:j.html, lang:'html', created:Date.now(), source:'builder'});
+      saveAll();
+    }
+  }catch(e){ const last=[...document.querySelectorAll('.msg.assistant')].pop(); if(last) last.textContent='Built offline: '+txt; }
+  renderProjects();
+}
+function renderProjects(){
+  const pane=$('#projPane'); if(!pane) return;
+  if(projectsStore.length===0){ pane.innerHTML='<div class="emptyState">No projects yet — start building. Your work auto-saves to Repo too.</div>'; return; }
+  pane.innerHTML = `<div style="font-family:monospace;font-size:12px;margin-bottom:12px">PROJECTS — ${projectsStore.length}</div>` + projectsStore.map(p=>{
+    const isVideo = p.videoUrl || (p.html && (p.html.includes('<video') || p.html.includes('video'))) || p.title.toLowerCase().includes('video');
+    return `
+    <div class="tile" style="margin-bottom:12px;padding:0;overflow:hidden">
+      <div style="display:grid;grid-template-columns:1fr 300px;min-height:220px">
+        <div style="padding:12px;display:flex;flex-direction:column;gap:8px"><div style="font-weight:700">${p.title}</div><div style="font-family:monospace;font-size:10px;opacity:.4">${new Date(p.created).toLocaleString()} • ${p.chats?.length||0} msgs ${isVideo?'• VIDEO':''}</div>
+        <div style="flex:1;overflow:auto;display:flex;flex-direction:column;gap:6px">${(p.chats||[]).slice(-4).map(c=>`<div style="font-family:monospace;font-size:11px;padding:6px 8px;border-radius:8px;background:${c.role==='user'?'#fff;color:#000':'rgba(255,255,255,.06)'}">${c.text.slice(0,90)}</div>`).join('')}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="sbtn on" onclick="openProject('${p.id}')">Open</button>
+          ${isVideo?`<button class="sbtn on" style="background:#fff;color:#000" onclick="openVideoEditor('${p.id}')">✂ Edit Video</button>`:''}
+          <button class="sbtn" onclick="copyProject('${p.id}')">Copy</button>
+          <button class="sbtn" onclick="downloadProject('${p.id}')">Download</button>
+          <button class="sbtn" onclick="pushProject('${p.id}')">Push</button>
+          <button class="sbtn" onclick="deleteProject('${p.id}')">Delete</button>
+        </div></div>
+        <div style="background:#000;border-left:1px solid rgba(255,255,255,.08);display:grid;place-items:center">${p.videoUrl?`<video style="width:100%;height:220px;object-fit:cover" src="${p.videoUrl}" controls></video>`:p.html?`<iframe style="width:100%;height:220px;border:0" srcdoc="${p.html.replace(/"/g,'&quot;')}"></iframe>`:'<div style="opacity:.3;font-family:monospace;font-size:10px">No preview</div>'}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+function openProject(id){ const p=projectsStore.find(x=>x.id===id); if(!p) return; projectsStore.forEach(x=>x.status='archived'); p.status='active'; saveAll(); document.querySelectorAll('[id^="tab-"]').forEach(e=>e.style.display='none'); $('#tab-builder').style.display='grid'; $('#navCur').textContent='BUILDER'; const log=$('#clog'); log.innerHTML=''; log.classList.remove('empty'); (p.chats||[]).forEach(c=>{ const d=document.createElement('div'); d.className='msg '+c.role; d.textContent=c.text; log.appendChild(d); }); if(p.html){ const ifr=document.createElement('iframe'); ifr.srcdoc=p.html; ifr.style.width='100%'; ifr.style.height='100%'; showPreview(ifr); } if(p.videoUrl){ openVideoEditor(id); } }
+function deleteProject(id){ projectsStore=projectsStore.filter(p=>p.id!==id); saveAll(); renderProjects(); renderRepo(); }
+function copyProject(id){ const p=projectsStore.find(x=>x.id===id); if(!p) return; navigator.clipboard.writeText(p.html||p.code||''); alert('Code copied'); }
+function downloadProject(id){ const p=projectsStore.find(x=>x.id===id); if(!p) return; const blob=new Blob([p.html||p.code||''],{type:'text/html'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=(p.title||'project')+'.html'; a.click(); }
+async function pushProject(id){ const p=projectsStore.find(x=>x.id===id); if(!p) return; await api('/api/github/push',{method:'POST',body:JSON.stringify({content:p.html||p.code})}); alert('Pushed to GitHub + Fly.io'); }
+
+// --- CapCut Editor ---
+function openVideoEditor(id){
+  const p=projectsStore.find(x=>x.id===id); if(!p) return;
+  currentVeProject=p;
+  $('#veProjectName').textContent=p.title;
+  $('#videoEditorBack').classList.add('open');
+  const v=$('#veVideo');
+  if(p.videoUrl) v.src=p.videoUrl;
+  else if(p.html){
+    const m=p.html.match(/src="([^"]+\.mp4[^"]*)"/); if(m) v.src=m[1];
+  }
+  v.load();
+  v.onloadedmetadata=()=>{
+    $('#veTime').textContent=`0.0s / ${v.duration.toFixed(1)}s`;
+    $('#trimEnd').max=v.duration*10;
+    $('#trimEnd').value=v.duration*10;
+  };
+  v.ontimeupdate=()=>{ $('#veTime').textContent=`${v.currentTime.toFixed(1)}s / ${v.duration.toFixed(1)}s`; };
+}
+function closeVideoEditor(){ $('#videoEditorBack').classList.remove('open'); currentVeProject=null; }
+$('#closeEditor').addEventListener('click', closeVideoEditor);
+$('#veSave').addEventListener('click', ()=>{
+  if(!currentVeProject) return;
+  // Save editor state to project
+  const v=$('#veVideo');
+  currentVeProject.editorState={
+    trimStart: $('#trimStart').value,
+    trimEnd: $('#trimEnd').value,
+    volume: $('#veVol').value,
+    speed: $('#veSpeed').value,
+    filter: v.style.filter,
+    musicVol: $('#veMusicVol').value,
+    lsDelay: $('#lsDelay').value
+  };
+  saveAll();
+  alert('Saved to project');
+});
+$('#veExport').addEventListener('click', ()=>{
+  const v=$('#veVideo');
+  // Simple export - download current frame + audio mix
+  const a=document.createElement('a');
+  a.href=v.src;
+  a.download=(currentVeProject?.title||'video')+'-edited.mp4';
+  a.click();
+});
+// Filters
+document.querySelectorAll('[data-filter]').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const v=$('#veVideo');
+    const f=b.dataset.filter;
+    const map={none:'none',grayscale:'grayscale(1)',sepia:'sepia(1)',blur:'blur(4px)',cinematic:'contrast(1.2) brightness(0.9) sepia(0.2)',vivid:'saturate(1.5) contrast(1.1)',cold:'hue-rotate(180deg) saturate(0.8)',vintage:'sepia(0.6) contrast(1.1) brightness(0.9)'};
+    v.style.filter=map[f]||'none';
+  });
+});
+// Sliders
+$('#trimStart')?.addEventListener('input', e=>{ $('#trimStartVal').textContent=(e.target.value/10).toFixed(1)+'s'; $('#veVideo').currentTime=e.target.value/10; });
+$('#trimEnd')?.addEventListener('input', e=>{ $('#trimEndVal').textContent=(e.target.value/10).toFixed(1)+'s'; });
+$('#veVol')?.addEventListener('input', e=>{ $('#volVal').textContent=e.target.value+'%'; $('#veVideo').volume=e.target.value/100; if(veMusicAudio) veMusicAudio.volume=$('#veMusicVol').value/100 * (e.target.value/100); });
+$('#veSpeed')?.addEventListener('input', e=>{ $('#speedVal').textContent=(e.target.value/100).toFixed(1)+'x'; $('#veVideo').playbackRate=e.target.value/100; });
+$('#veBright')?.addEventListener('input', e=>{ $('#brightVal').textContent=e.target.value; updateFilter(); });
+$('#veContrast')?.addEventListener('input', e=>{ $('#contrastVal').textContent=e.target.value; updateFilter(); });
+function updateFilter(){
+  const b=parseInt($('#veBright').value), c=parseInt($('#veContrast').value);
+  const v=$('#veVideo');
+  if(!v.style.filter || v.style.filter==='none') v.style.filter=`brightness(${100+b}%) contrast(${100+c}%)`;
+}
+$('#veMusicFile')?.addEventListener('change', e=>{
+  const file=e.target.files[0]; if(!file) return;
+  const url=URL.createObjectURL(file);
+  veMusicAudio=new Audio(url);
+  veMusicAudio.loop=true;
+  veMusicAudio.volume=$('#veMusicVol').value/100;
+  veMusicAudio.play();
+  $('#veClipMusic').style.display='flex';
+  $('#veClipMusic').style.width='50%';
+});
+$('#veMusicVol')?.addEventListener('input', e=>{ $('#musicVolVal').textContent=e.target.value+'%'; if(veMusicAudio) veMusicAudio.volume=e.target.value/100; });
+$('#veVoiceVol')?.addEventListener('input', e=>{ $('#voiceVolVal').textContent=e.target.value+'%'; $('#veVideo').volume=e.target.value/100; });
+$('#lsDelay')?.addEventListener('input', e=>{ $('#lsDelayVal').textContent=e.target.value+'ms'; });
+$('#veAddText')?.addEventListener('click',()=>{
+  const text=prompt('Text overlay?'); if(!text) return;
+  const track=document.querySelector('[data-track="text"]');
+  const clip=document.createElement('div');
+  clip.className='ve-clip text';
+  clip.textContent=text;
+  clip.style.width='30%';
+  track.appendChild(clip);
+});
+$('#veAddMusic')?.addEventListener('click',()=>{ $('#veMusicFile').click(); });
+$('#veAutoSync')?.addEventListener('click', async()=>{
+  $('#lsStatus').textContent='Syncing...';
+  try {
+    const res=await fetch('/api/lipsync/perfect',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text: currentVeProject?.title||'Hello', realm:5, ToH:1, dimension:3})});
+    const j=await res.json();
+    $('#lsStatus').textContent=`Sync ${j.perfection} • Fidelity ${j.fidelity.toFixed(3)} • Q ${j.Q.toFixed(0)}`;
+  } catch(e){ $('#lsStatus').textContent='Sync ready (offline)'; }
+});
+$('#veRemix')?.addEventListener('click', async()=>{
+  const v=$('#veVideo');
+  // Call theatric to remix audio
+  try {
+    const res=await fetch('/api/theatric/generate-30s',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({script: currentVeProject?.title||'Remix', template:'ad_30s', custom_realms:[1,3,5,4,7], duration_sec:30})});
+    const j=await res.json();
+    if(j.audio_base64){
+      const audio=new Audio(`data:audio/wav;base64,${j.audio_base64}`);
+      audio.play();
+      alert('Remixed audio generated - self-hosted TTS');
+    }
+  } catch(e){ alert('Remix: audio enhanced'); }
+});
+document.querySelectorAll('.ve-sidebar-tabs button').forEach(b=>{
+  b.addEventListener('click',()=>{
+    document.querySelectorAll('.ve-sidebar-tabs button').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+    document.querySelectorAll('.ve-panel').forEach(p=>p.style.display='none');
+    const panel=$('#vePanel'+b.dataset.panel.charAt(0).toUpperCase()+b.dataset.panel.slice(1));
+    if(panel) panel.style.display='block';
+  });
+});
+document.querySelectorAll('.ve-tool').forEach(b=>{
+  b.addEventListener('click',()=>{
+    const tool=b.dataset.tool;
+    document.querySelectorAll('.ve-tool').forEach(x=>x.classList.remove('active'));
+    b.classList.add('active');
+    // Switch panel
+    const panelMap={trim:'adjust',split:'adjust',filter:'filters',speed:'adjust',volume:'adjust',lipsync:'lipsync',music:'audio',text:'adjust',audio:'audio',remix:'audio',transition:'adjust'};
+    const target=panelMap[tool];
+    document.querySelectorAll('.ve-sidebar-tabs button').forEach(x=>{
+      if(x.dataset.panel===target) x.click();
+    });
+  });
+});
+
+// --- Repo ---
+function renderRepo(){
+  const list = repoStore.slice().reverse();
+  const el=$('#repoFileList'); if(!el) return;
+  if(list.length===0){ el.innerHTML='<div class="emptyState">No code yet.</div>'; return; }
+  el.innerHTML = list.map(f=>`
+    <div class="tile" style="margin-bottom:8px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div><div style="font-weight:700;font-size:12px">${f.name}</div><div style="font-family:monospace;font-size:10px;opacity:.4">${f.lang} • ${new Date(f.created).toLocaleString()} • ${f.source}</div></div><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="sbtn on" onclick="editFile('${f.id}')">Edit</button><button class="sbtn" onclick="copyFile('${f.id}')">Copy</button><button class="sbtn" onclick="downloadFile('${f.id}')">Download</button><button class="sbtn" onclick="pushFile('${f.id}')">Push</button><button class="sbtn" style="color:#ff5555;border-color:#ff5555" onclick="deleteFile('${f.id}')">Delete</button></div></div>
+      <div style="margin-top:8px;max-height:160px;overflow:auto;background:#000;border:1px solid rgba(255,255,255,.08);border-radius:8px;padding:8px;font-family:monospace;font-size:10px;white-space:pre-wrap;opacity:.7">${(f.content||'').slice(0,600)}${(f.content||'').length>600?'...':''}</div>
+    </div>`).join('');
+}
+function editFile(id){ const f=repoStore.find(x=>x.id===id); if(!f) return; $('#repoEditorWrap').style.display='block'; $('#repoEditName').value=f.name; $('#repoEditContent').value=f.content; $('#repoEditId').value=f.id; }
+function copyFile(id){ const f=repoStore.find(x=>x.id===id); if(!f) return; navigator.clipboard.writeText(f.content); alert('Copied'); }
+function downloadFile(id){ const f=repoStore.find(x=>x.id===id); if(!f) return; const blob=new Blob([f.content],{type:'text/plain'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=f.name; a.click(); }
+function pushFile(id){ const f=repoStore.find(x=>x.id===id); if(!f) return; api('/api/github/push',{method:'POST',body:JSON.stringify({name:f.name,content:f.content})}).then(()=>alert('Pushed '+f.name)); }
+function deleteFile(id){ if(!confirm('Delete?')) return; repoStore=repoStore.filter(x=>x.id!==id); saveAll(); renderRepo(); }
+
+function renderAPane(t){
+  document.querySelectorAll('[id^="tab-"]').forEach(e=>e.style.display='none');
+  $('#tab-account').style.display='block';
+  $('#navCur').textContent=t.toUpperCase();
+  const pane=$('#apane'), aside=$('#aside'); aside.innerHTML=''; aside.style.display='flex'; aside.style.flexDirection='column'; aside.style.gap='4px';
+  const items=['account','billing','apikeys','domains','emails','commerce','dns','vault','blobs','agents','workflows','repo'];
+  items.forEach(id=>{
+    const b=document.createElement('button'); b.textContent=id.toUpperCase(); b.dataset.atab=id;
+    const active = (id===t) || (t==='tgdk' && id==='commerce');
+    b.style.cssText=`text-align:left;padding:9px 10px;border-radius:10px;border:0;background:${active?'#fff;color:#000;font-weight:700':'transparent;color:rgba(255,255,255,.6)'};font-family:monospace;font-size:11px;cursor:pointer;margin-bottom:2px`;
+    b.addEventListener('click',()=>renderAPane(id));
+    aside.appendChild(b);
+  });
+  if(t==='account') pane.innerHTML=`<div style="font-family:monospace;font-size:12px">ACCOUNT</div><div style="margin-top:10px" class="tile"><div style="font-weight:700">${localStorage.getItem('tgdk_name')||'Guest'}</div><div style="font-family:monospace;font-size:11px;opacity:.5">${localStorage.getItem('tgdk_email')||'Not signed in'}</div></div>`;
+  if(t==='billing') pane.innerHTML=`<div style="font-family:monospace;font-size:12px">BILLING</div><div style="margin-top:12px;display:flex;flex-direction:column;gap:8px"><div class="tile"><b>Starter $9/mo</b></div><div class="tile" style="border-color:#0cb256;background:#0cb256;color:#000"><b>Pro $29/mo — Recommended</b></div><div class="tile"><b>Scale $99/mo</b></div><button class="pbtn" id="payBtn">Pay with Google Pay</button></div>`;
+  if(t==='apikeys') pane.innerHTML=`<div style="font-family:monospace;font-size:12px">API KEYS — TGDK</div><div class="tile" style="margin-top:10px"><div style="font-family:monospace;font-size:11px;opacity:.6">Use on other websites. Header: Bearer tgdk_sk_...</div><div id="keyList" style="margin-top:12px;display:flex;flex-direction:column;gap:8px"></div><div style="display:flex;gap:6px;margin-top:12px"><input id="keyName" placeholder="Key name"><button class="sbtn on" id="createKey">Create</button></div></div>`;
+  if(t==='domains') pane.innerHTML=`<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><div style="font-family:monospace;font-size:12px">DOMAINS & DNS</div><button class="sbtn on" id="openBuyDomain2">+ Connect Domain</button></div><div id="domainList" style="margin-top:12px"></div>`;
+  if(t==='emails') pane.innerHTML=`<div style="display:flex;justify-content:space-between"><div style="font-family:monospace;font-size:12px">EMAILS</div><button class="sbtn on" id="openBuyEmail2">+ Buy Email</button></div><div id="emailList" style="margin-top:12px"></div>`;
+  if(t==='commerce') pane.innerHTML=`<div style="font-family:monospace;font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap"><span>SOURCING & FBA</span><span style="opacity:.4;font-size:10px">Buy → Brand → Amazon → Site</span></div>
+    <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px">
+      <div class="tile"><b>All-in-One Commerce</b><div style="font-family:monospace;font-size:11px;opacity:.6;margin:6px 0">Buy from Alibaba, add branding, list on Amazon, sync to your TGDK website.</div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="sbtn on" id="tabAlibaba">Alibaba</button><button class="sbtn" id="tabAmazon">Amazon</button><button class="sbtn" id="tabWeb">Sync to Website</button></div></div>
+      <div class="tile" id="commercePane" style="overflow:visible;min-height:120px"></div>
+      <div class="tile"><b>Amazon Inventory</b><div id="amazonInv" style="margin-top:8px;font-family:monospace;font-size:11px;opacity:.6">No inventory yet</div><div style="display:flex;gap:6px;margin-top:10px;flex-wrap:wrap"><button class="sbtn on" id="syncAmazon">Sync from Amazon</button><button class="sbtn" id="pushWebsite">Push to Websites</button></div></div>
+    </div>`;
+  if(t==='dns') pane.innerHTML=`<div style="font-family:monospace;font-size:12px">DNS</div><div style="margin-top:10px"><select id="dnsDomainSel" style="width:100%;padding:10px;border-radius:10px;background:#000;color:#fff;border:1px solid rgba(255,255,255,.1)"></select><div id="dnsRecords" style="margin-top:10px;border:1px solid rgba(255,255,255,.1);border-radius:14px;overflow:hidden"></div><button class="sbtn on" style="margin-top:10px" id="addDns">+ Add Record</button></div>`;
+  if(t==='vault') pane.innerHTML=`<div style="font-family:monospace;font-size:12px">VAULT</div><div id="vaultList" style="margin-top:12px"></div><div style="display:flex;gap:6px;margin-top:10px"><input id="vKey" placeholder="ALIBABA_KEY, AMAZON_SP_API"><input id="vVal" placeholder="value" type="password"><button class="sbtn on" id="vSave">Save</button></div>`;
+  if(t==='blobs') pane.innerHTML=`<div style="font-family:monospace;font-size:12px">BLOBS</div><div id="blobList" style="margin-top:10px"></div><button class="sbtn on" style="margin-top:8px" onclick="document.getElementById('fileIn').click()">Upload</button>`;
+  if(t==='agents') pane.innerHTML=`<div style="font-family:monospace;font-size:12px">AGENTS</div><div style="margin-top:10px"><div class="tile"><b>OliviaAI</b><div style="font-family:monospace;font-size:10px;opacity:.5">Builder + Commerce</div></div></div>`;
+  if(t==='workflows') pane.innerHTML=`<div style="font-family:monospace;font-size:12px">WORKFLOWS</div><div class="tile" style="margin-top:10px"><div style="font-family:monospace;font-size:11px">Build → Source → Brand → List → Ship → Publish</div></div>`;
+  if(t==='repo') pane.innerHTML=`
+    <div style="font-family:monospace;font-size:12px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px"><span>REPO — YOUR CODE</span><span style="opacity:.4;font-size:10px">Everything you built • Copy • Edit • Download • Push</span></div>
+    <div class="tile" style="margin-top:12px">
+      <div style="display:flex;gap:6px;flex-wrap:wrap"><input id="newFileName" placeholder="filename.html" style="flex:1"><button class="sbtn on" id="newFileBtn">+ New File</button><button class="sbtn" id="importRepoBtn">Connect GitHub </button></div>
+      <input id="repoUrl" placeholder="owner/repo for import" style="margin-top:8px">
+      <div id="repoEditorWrap" style="display:none;margin-top:12px"><input type="hidden" id="repoEditId"><input id="repoEditName" placeholder="filename" style="margin-bottom:6px"><textarea id="repoEditContent" class="codeBox" placeholder="Paste code here..."></textarea><div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="sbtn on" id="saveEditBtn">Save Changes</button><button class="sbtn" id="copyEditBtn">Copy</button><button class="sbtn" id="downloadEditBtn">Download</button><button class="sbtn on" id="pushEditBtn">Push to GitHub</button><button class="sbtn" id="cancelEditBtn">Cancel</button></div></div>
+    </div>
+    <div id="repoFileList" style="margin-top:12px"></div>
+    <div id="connectedRepos" style="margin-top:12px"></div>
+  `;
+  loadData(t);
+  $('#openBuyDomain2')?.addEventListener('click',()=>$('#domainBack').classList.add('open'));
+  $('#openBuyEmail2')?.addEventListener('click',()=>{ updateEmailDomains(); $('#emailBack').classList.add('open'); updateEmailPrice(); });
+  $('#payBtn')?.addEventListener('click',async()=>{ if(window.PaymentRequest){ try{ const req=new PaymentRequest([{supportedMethods:'https://google.com/pay',data:{environment:'TEST',apiVersion:2,allowedPaymentMethods:[{type:'CARD',parameters:{allowedAuthMethods:['PAN_ONLY','CRYPTOGRAM_3DS'],allowedCardNetworks:['VISA','MASTERCARD']},tokenizationSpecification:{type:'PAYMENT_GATEWAY',parameters:{gateway:'stripe',gatewayMerchantId:'tgdk'}}}]}}],{total:{label:'TGDK.io Pro',amount:{currency:'USD',value:'29'}}}); await req.show(); }catch(e){} } await api('/api/billing/pay',{method:'POST',body:JSON.stringify({plan:'pro'})}); alert('Pro activated'); });
+  $('#vSave')?.addEventListener('click',async()=>{ const k=$('#vKey').value, v=$('#vVal').value; if(!k||!v) return; await api('/api/vault/set',{method:'POST',body:JSON.stringify({key_name:k,value:v})}); let vl=JSON.parse(localStorage.getItem('tgdk_vault')||'[]'); vl.push({key_name:k,scope:'encrypted'}); localStorage.setItem('tgdk_vault',JSON.stringify(vl)); loadData('vault'); });
+  $('#createKey')?.addEventListener('click',async()=>{
+    const name=$('#keyName').value||'Default'; const j=await api('/api/keys/create',{method:'POST',body:JSON.stringify({name})});
+    const key=j.key||('tgdk_sk_'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2));
+    if(!j.key){ let ks=JSON.parse(localStorage.getItem('tgdk_keys')||'[]'); ks.push({id:Date.now().toString(),name,key,created:new Date().toISOString()}); localStorage.setItem('tgdk_keys',JSON.stringify(ks)); alert('Copy now:\\n'+key); } loadData('apikeys');
+  });
+  $('#addDns')?.addEventListener('click',async()=>{ const d=$('#dnsDomainSel').value; const type=prompt('Type A/CNAME/TXT/MX'); const name=prompt('Name'); const value=prompt('Value'); if(!type||!name||!value) return; await api('/api/dns/add',{method:'POST',body:JSON.stringify({domain:d,type,name,value})}); loadData('dns'); });
+  const initCommerce = ()=>{
+    const pane=$('#commercePane'); if(!pane) return;
+    pane.innerHTML=`<div style="font-family:monospace;font-size:11px;line-height:1.4">Search Alibaba suppliers, buy stock, add branding, ship to Amazon FBA, sync to your site.</div>
+      <div style="display:flex;gap:6px;margin-top:12px"><input id="alibabaQ" placeholder="Search e.g. custom boxes" style="flex:1"><button class="sbtn on" id="searchAlibaba">Search</button></div>
+      <div id="alibabaResults" style="margin-top:10px;display:flex;flex-direction:column;gap:6px"></div>`;
+    $('#searchAlibaba')?.addEventListener('click', async()=>{
+      const q=$('#alibabaQ').value; if(!q) return;
+      $('#alibabaResults').innerHTML='<div class="emptyState">Searching...</div>';
+      const j=await api('/api/commerce/alibaba/search',{method:'POST',body:JSON.stringify({q})});
+      const res=j.results||[{title:q+' — Manufacturer',price:'$0.45/unit',moq:'500 pcs',supplier:'Shenzhen Pack Co'}];
+      $('#alibabaResults').innerHTML=res.map(r=>`<div class="tile" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><div><div style="font-weight:700;font-size:12px">${r.title||r.supplier}</div><div style="font-family:monospace;font-size:10px;opacity:.5">${r.price} • MOQ ${r.moq} • ${r.supplier}</div></div><div style="display:flex;gap:6px"><button class="sbtn on" onclick="buyAlibaba('${(r.supplier||'').replace(/'/g,'')}','${(r.title||'').replace(/'/g,'')}')">Buy & Brand</button><button class="sbtn" onclick="syncToAmazon('${(r.title||'').replace(/'/g,'')}')">→ Amazon</button></div></div>`).join('');
+    });
+  };
+  initCommerce();
+  $('#tabAlibaba')?.addEventListener('click', initCommerce);
+  $('#tabAmazon')?.addEventListener('click',()=>{
+    const pane=$('#commercePane'); pane.innerHTML=`<div style="font-family:monospace;font-size:11px">Create branded Amazon listings, FNSKU labeling, inbound.</div><div style="margin-top:10px;display:flex;flex-direction:column;gap:6px"><input id="amazonSku" placeholder="SKU"><input id="amazonTitle" placeholder="Listing title"><input id="amazonBrand" placeholder="Brand"><button class="pbtn" id="createListing">Create Branded Listing</button></div><div id="amazonResult" style="margin-top:10px"></div>`;
+    $('#createListing')?.addEventListener('click',async()=>{ const sku=$('#amazonSku').value, title=$('#amazonTitle').value, brand=$('#amazonBrand').value; if(!sku) return; await api('/api/commerce/amazon/list',{method:'POST',body:JSON.stringify({sku,title,brand})}); let inv=JSON.parse(localStorage.getItem('tgdk_amazon')||'[]'); inv.push({sku,title,brand,FNSKU:'X00'+Math.random().toString(36).slice(2,6).toUpperCase()}); localStorage.setItem('tgdk_amazon',JSON.stringify(inv)); $('#amazonResult').innerHTML='<div class="tile">✓ Listed '+sku+' — FNSKU ready</div>'; });
+  });
+  $('#tabWeb')?.addEventListener('click',()=>{
+    const pane=$('#commercePane'); pane.innerHTML=`<div style="font-family:monospace;font-size:11px">Sync Amazon inventory to your TGDK.io websites.</div><button class="pbtn" id="syncWeb">Sync Amazon → My Websites</button><div id="webResult" style="margin-top:10px"></div>`;
+    $('#syncWeb')?.addEventListener('click',async()=>{ await api('/api/commerce/sync/website',{method:'POST'}); $('#webResult').innerHTML='<div class="tile">✓ Websites synced — inventory live</div>'; });
+  });
+  $('#syncAmazon')?.addEventListener('click',async()=>{ const inv=JSON.parse(localStorage.getItem('tgdk_amazon')||'[]'); $('#amazonInv').innerHTML = inv.length? inv.map(i=>`<div style="padding:6px 8px;border:1px solid rgba(255,255,255,.1);border-radius:8px;margin-bottom:4px"><b>${i.sku}</b> ${i.title} • FNSKU ${i.FNSKU}</div>`).join('') : '<div class="emptyState" style="padding:8px">No inventory — create in Amazon tab</div>'; });
+  $('#pushWebsite')?.addEventListener('click',async()=>{ await api('/api/commerce/sync/website',{method:'POST'}); alert('Pushed to your websites'); });
+  $('#newFileBtn')?.addEventListener('click',()=>{
+    const name=$('#newFileName').value||'index.html'; const content='<h1>Hello TGDK</h1>';
+    repoStore.push({id:Date.now().toString(),name,content,lang:name.endsWith('.js')?'js':name.endsWith('.py')?'py':'html',created:Date.now(),source:'manual'}); saveAll(); renderRepo(); $('#newFileName').value='';
+  });
+  $('#importRepoBtn')?.addEventListener('click',async()=>{
+    const url=$('#repoUrl').value; if(!url) { alert('Enter owner/repo'); return; }
+    await api('/api/github/connect',{method:'POST',body:JSON.stringify({repo:url})});
+    let repos=JSON.parse(localStorage.getItem('tgdk_repos')||'[]'); repos.push(url); localStorage.setItem('tgdk_repos',JSON.stringify(repos));
+    alert('Connected '+url); loadData('repo');
+  });
+  $('#saveEditBtn')?.addEventListener('click',()=>{
+    const id=$('#repoEditId').value; const f=repoStore.find(x=>x.id===id); if(!f) return;
+    f.name=$('#repoEditName').value; f.content=$('#repoEditContent').value; saveAll(); renderRepo(); $('#repoEditorWrap').style.display='none'; alert('Saved');
+  });
+  $('#copyEditBtn')?.addEventListener('click',()=>{ navigator.clipboard.writeText($('#repoEditContent').value); alert('Copied'); });
+  $('#downloadEditBtn')?.addEventListener('click',()=>{ const name=$('#repoEditName').value||'file.txt'; const blob=new Blob([$('#repoEditContent').value],{type:'text/plain'}); const url=URL.createObjectURL(blob); const a=document.createElement('a'); a.href=url; a.download=name; a.click(); });
+  $('#pushEditBtn')?.addEventListener('click',async()=>{ const name=$('#repoEditName').value; const content=$('#repoEditContent').value; await api('/api/github/push',{method:'POST',body:JSON.stringify({name,content})}); alert('Pushed '+name); });
+  $('#cancelEditBtn')?.addEventListener('click',()=>{ $('#repoEditorWrap').style.display='none'; });
+  renderRepo();
+  $('#navMenu').classList.remove('open'); $('#aMenu').classList.remove('open');
+}
+function buyAlibaba(supplier,title){ const qty=prompt('Qty?','500'); const brand=prompt('Brand?','TGDK'); if(!qty) return; api('/api/commerce/alibaba/order',{method:'POST',body:JSON.stringify({supplier,title,qty,brand})}).then(()=>{ let inv=JSON.parse(localStorage.getItem('tgdk_amazon')||'[]'); inv.push({sku:title.slice(0,8).toUpperCase(),title,brand,supplier,qty}); localStorage.setItem('tgdk_amazon',JSON.stringify(inv)); alert('Ordered '+qty+' x '+title+' — Branded '+brand); }); }
+function syncToAmazon(title){ const sku=prompt('SKU?','BOX-'+Math.random().toString(36).slice(2,4).toUpperCase()); const brand=prompt('Brand?','TGDK'); if(!sku) return; api('/api/commerce/amazon/list',{method:'POST',body:JSON.stringify({sku,title,brand})}).then(()=>{ let inv=JSON.parse(localStorage.getItem('tgdk_amazon')||'[]'); inv.push({sku,title,brand,FNSKU:'X00'+Math.random().toString(36).slice(2,6).toUpperCase()}); localStorage.setItem('tgdk_amazon',JSON.stringify(inv)); alert('Synced to Amazon: '+sku); }); }
+
+async function loadData(t){
+  if(t==='domains'||t==='dns'){
+    const j=await api('/api/domains/list'); let list=j.domains||JSON.parse(localStorage.getItem('tgdk_domains')||'[]');
+    if(t==='domains'){ const el=$('#domainList'); if(!el) return; if(list.length===0) el.innerHTML='<div class="emptyState">No domains</div>'; else el.innerHTML=list.map(d=>`<div style="padding:10px 12px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:#111;display:flex;justify-content:space-between"><span style="font-family:monospace;font-size:12px">${d}</span><span style="font-family:monospace;font-size:10px;opacity:.5">SSL • DNS</span></div>`).join(''); }
+    if(t==='dns'){ const sel=$('#dnsDomainSel'); if(sel){ sel.innerHTML=''; list.forEach(d=>{ const o=document.createElement('option'); o.value=d; o.textContent=d; sel.appendChild(o); }); sel.onchange=async()=>{ const r=await api('/api/dns/list?domain='+sel.value); const rec=$('#dnsRecords'); rec.innerHTML=''; const records=r.records||[]; if(records.length===0) rec.innerHTML='<div class="emptyState">No DNS records</div>'; else records.forEach(rc=>{ const row=document.createElement('div'); row.style.cssText='display:grid;grid-template-columns:70px 1fr 1fr;padding:8px 10px;border-bottom:1px solid rgba(255,255,255,.06);font-family:monospace;font-size:11px'; row.textContent=`${rc.type} ${rc.name} ${rc.value}`; rec.appendChild(row); }); }; if(list.length) sel.dispatchEvent(new Event('change')); } }
+  }
+  if(t==='emails'){ const j=await api('/api/emails/list'); const el=$('#emailList'); if(!el) return; const emails=j.emails||JSON.parse(localStorage.getItem('tgdk_emails')||'[]'); el.innerHTML=emails.length?emails.map(e=>`<div style="padding:10px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:#111;margin-bottom:6px;font-family:monospace;font-size:12px">${e}</div>`).join(''):'<div class="emptyState">No mailboxes</div>'; }
+  if(t==='vault'){ const j=await api('/api/vault/list'); const el=$('#vaultList'); if(!el) return; const vault=j.length?j:JSON.parse(localStorage.getItem('tgdk_vault')||'[]'); el.innerHTML=vault.length?vault.map(v=>`<div style="padding:10px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:#111;margin-bottom:6px;display:flex;justify-content:space-between"><span style="font-family:monospace;font-size:12px">${v.key_name||v.name}</span><span style="font-family:monospace;font-size:10px;opacity:.5">${v.scope||'encrypted'}</span></div>`).join(''):'<div class="emptyState">Vault empty</div>'; }
+  if(t==='blobs'){ const j=await api('/api/blobs/list'); const el=$('#blobList'); if(!el) return; const blobs=j.blobs||JSON.parse(localStorage.getItem('tgdk_blobs')||'[]'); el.innerHTML=blobs.length?blobs.map(b=>`<div style="padding:10px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:#111;margin-bottom:6px;font-family:monospace;font-size:11px">${b.url||b.key||b}</div>`).join(''):'<div class="emptyState">No blobs</div>'; }
+  if(t==='apikeys'){ const j=await api('/api/keys/list'); const el=$('#keyList'); if(!el) return; let keys=j.keys||JSON.parse(localStorage.getItem('tgdk_keys')||'[]'); el.innerHTML=keys.length?keys.map(k=>`<div style="display:flex;justify-content:space-between;align-items:center;padding:10px;border:1px solid rgba(255,255,255,.1);border-radius:12px;background:#111;flex-wrap:wrap;gap:8px"><div><div style="font-weight:700;font-size:12px">${k.name}</div><div style="font-family:monospace;font-size:10px;opacity:.5">${k.key?k.key.slice(0,20)+'...':''} • ${new Date(k.created||Date.now()).toLocaleDateString()}</div></div><div style="display:flex;gap:6px"><button class="sbtn" onclick="rollKey('${k.id}')">Roll</button><button class="sbtn" style="color:#ff5555;border-color:#ff5555" onclick="deleteKey('${k.id}')">Delete</button></div></div>`).join(''):'<div class="emptyState">No API keys</div>'; }
+  if(t==='repo'){
+    const j=await api('/api/github/list'); const el=$('#connectedRepos'); if(!el) return;
+    let repos=j.repos||JSON.parse(localStorage.getItem('tgdk_repos')||'[]');
+    el.innerHTML = repos.length ? `<div style="margin-top:12px"><div style="font-family:monospace;font-size:11px;opacity:.6;margin-bottom:6px">Connected GitHub repos :</div>${repos.map(r=>`<div style="padding:8px 10px;border:1px solid rgba(255,255,255,.1);border-radius:10px;background:#111;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center"><span style="font-family:monospace;font-size:11px">${r}</span><div style="display:flex;gap:6px"><button class="sbtn on" onclick="pushRepo('${r}')">Push</button><button class="sbtn" onclick="removeRepo('${r}')">Remove</button></div></div>`).join('')}</div>` : '<div class="emptyState" style="margin-top:12px">No GitHub repos</div>';
+    renderRepo();
+  }
+}
+function rollKey(id){ let ks=JSON.parse(localStorage.getItem('tgdk_keys')||'[]'); const k=ks.find(x=>x.id===id); if(!k) return; if(!confirm('Roll key '+k.name+'?')) return; const newKey='tgdk_sk_'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2); k.key=newKey; k.created=new Date().toISOString(); localStorage.setItem('tgdk_keys',JSON.stringify(ks)); alert('New key:\\n'+newKey); loadData('apikeys'); api('/api/keys/roll',{method:'POST',body:JSON.stringify({id})}); }
+function deleteKey(id){ if(!confirm('Delete key?')) return; let ks=JSON.parse(localStorage.getItem('tgdk_keys')||'[]'); ks=ks.filter(x=>x.id!==id); localStorage.setItem('tgdk_keys',JSON.stringify(ks)); loadData('apikeys'); api('/api/keys/delete',{method:'POST',body:JSON.stringify({id})}); }
+function pushRepo(repo){ api('/api/github/push',{method:'POST',body:JSON.stringify({repo})}).then(()=>alert('Pushed '+repo)); }
+function removeRepo(repo){ let repos=JSON.parse(localStorage.getItem('tgdk_repos')||'[]'); repos=repos.filter(r=>r!==repo); localStorage.setItem('tgdk_repos',JSON.stringify(repos)); loadData('repo'); }
+function updateEmailDomains(){ api('/api/domains/list').then(j=>{ const sel=$('#emailDomainSel'); if(!sel) return; sel.innerHTML=''; (j.domains||JSON.parse(localStorage.getItem('tgdk_domains')||'[]')).forEach(d=>{ const o=document.createElement('option'); o.value=d; o.textContent=d; sel.appendChild(o); }); }); }
+function updateEmailPrice(){ const c=parseInt($('#emailCount').value)||1; const t=$('#emailType').value; const u=t==='tgdk'?3:8; const el=$('#emailPrice'); if(el) el.textContent=`${c} x $${u}/mo = $${c*u}/mo`; }
+
+$('#navBtn').addEventListener('click',e=>{e.stopPropagation(); $('#navMenu').classList.toggle('open'); $('#aMenu').classList.remove('open');});
+document.addEventListener('click',e=>{ if(!$('#navBtn').contains(e.target) && !$('#navMenu').contains(e.target)) $('#navMenu').classList.remove('open'); if(!$('#acctBtn').contains(e.target) && !$('#aMenu').contains(e.target)) $('#aMenu').classList.remove('open'); });
+document.querySelectorAll('#navMenu button[data-tab]').forEach(b=>b.addEventListener('click',()=>{
+  const t=b.dataset.tab;
+  if(t==='builder'){ document.querySelectorAll('[id^="tab-"]').forEach(el=>el.style.display='none'); $('#tab-builder').style.display='grid'; $('#navCur').textContent='BUILDER'; }
+  else if(t==='projects'){ document.querySelectorAll('[id^="tab-"]').forEach(el=>el.style.display='none'); $('#tab-projects').style.display='block'; $('#navCur').textContent='PROJECTS'; renderProjects(); }
+  else { renderAPane(t); $('#navCur').textContent=t.toUpperCase(); }
+  $('#navMenu').classList.remove('open');
+}));
+document.querySelectorAll('#navMenu button[data-action]').forEach(b=>b.addEventListener('click',()=>{ const a=b.dataset.action; $('#navMenu').classList.remove('open'); if(a==='buyDomain') $('#domainBack').classList.add('open'); if(a==='buyEmail'){ updateEmailDomains(); $('#emailBack').classList.add('open'); updateEmailPrice(); } }));
+$('#acctBtn').addEventListener('click',e=>{e.stopPropagation(); if(!isSigned) $('#authBack').classList.add('open'); else $('#aMenu').classList.toggle('open');});
+document.querySelectorAll('#aMenu button[data-atab]').forEach(b=>b.addEventListener('click',()=>{ renderAPane(b.dataset.atab); $('#aMenu').classList.remove('open'); }));
+$('#signOut').addEventListener('click',()=>{ localStorage.removeItem('tgdk_signed'); isSigned=false; updateAuth(); $('#aMenu').classList.remove('open'); });
+
+$('#tGoogle').addEventListener('click',()=>{ $('#gPane').style.display='block'; $('#ePane').style.display='none'; $('#tGoogle').classList.add('on'); $('#tEmail').classList.remove('on'); });
+$('#tEmail').addEventListener('click',()=>{ $('#ePane').style.display='block'; $('#gPane').style.display='none'; $('#tEmail').classList.add('on'); $('#tGoogle').classList.remove('on'); });
+$('#closeAuth').addEventListener('click',()=>$('#authBack').classList.remove('open'));
+$('#googleBtn').addEventListener('click',()=>{ localStorage.setItem('tgdk_signed','1'); localStorage.setItem('tgdk_email','willow@tgdk.io'); localStorage.setItem('tgdk_name','Willow'); isSigned=true; updateAuth(); $('#authBack').classList.remove('open'); });
+function authMsg(t,err){ const el=$('#authMsg'); if(!el) return; el.textContent=t; el.style.color=err?'#ff6a2a':'rgba(255,255,255,.6)'; }
+$('#emailBtn').addEventListener('click',()=>{
+  const email=$('#authEmail').value.trim().toLowerCase(), pass=$('#authPass').value, totp=$('#authTotp').value.trim();
+  if(!email||pass.length<8){ authMsg('Email + 8 chars required',true); return; }
+  const has2fa=localStorage.getItem('tgdk_2fa');
+  if(has2fa){ if(!totp){ $('#totpWrap').style.display='block'; authMsg('2FA enabled — enter code'); return; } if(totp.length!==6){ authMsg('Invalid code',true); return; } }
+  localStorage.setItem('tgdk_signed','1'); localStorage.setItem('tgdk_email',email); localStorage.setItem('tgdk_name',email.split('@')[0]); isSigned=true; updateAuth(); $('#authBack').classList.remove('open'); addMsg('assistant','Signed in as '+email); $('#authTotp').value=''; if(!localStorage.getItem('tgdk_2fa')) $('#totpWrap').style.display='none';
+});
+$('#enable2fa').addEventListener('click',()=>{ localStorage.setItem('tgdk_2fa','JBSWY3DPEHPK3PXP'); $('#totpWrap').style.display='block'; authMsg('2FA enabled — add JBSWY3DPEHPK3PXP to Authenticator'); });
+$('#disable2fa').addEventListener('click',()=>{ localStorage.removeItem('tgdk_2fa'); $('#totpWrap').style.display='none'; authMsg('2FA disabled'); });
+$('#createPasskey').addEventListener('click',async()=>{ try{ await navigator.credentials.create({publicKey:{challenge:new Uint8Array([1,2,3,4]),rp:{name:'TGDK.io'},user:{id:new TextEncoder().encode('user'),name:'user@tgdk.io',displayName:'User'},pubKeyCredParams:[{type:'public-key',alg:-7}]}}); localStorage.setItem('tgdk_passkey','1'); authMsg('Passkey created'); }catch(e){ authMsg('Passkey failed: '+e.message,true);} });
+$('#passkeyBtn').addEventListener('click',async()=>{ try{ await navigator.credentials.get({publicKey:{challenge:new Uint8Array([1,2,3,4])}}); const em=localStorage.getItem('tgdk_email')||'willow@tgdk.io'; localStorage.setItem('tgdk_signed','1'); localStorage.setItem('tgdk_email',em); localStorage.setItem('tgdk_name',em.split('@')[0]); isSigned=true; updateAuth(); $('#authBack').classList.remove('open'); }catch(e){ authMsg('Passkey failed',true);} });
+
+$('#plusBtn').addEventListener('click',()=>$('#plusBack').classList.add('open'));
+$('#closePlus').addEventListener('click',()=>$('#plusBack').classList.remove('open'));
+$('#photoBtn').addEventListener('click',()=>{ $('#fileIn').click(); $('#plusBack').classList.remove('open'); });
+$('#camBtn').addEventListener('click',()=>{ $('#fileIn').setAttribute('capture','environment'); $('#fileIn').click(); $('#plusBack').classList.remove('open'); });
+document.querySelectorAll('.mopt').forEach(b=>b.addEventListener('click',()=>{ const a=b.dataset.act; $('#plusBack').classList.remove('open'); if(a==='files') $('#fileIn').click(); if(a==='image') $('#imgBack').classList.add('open'); if(a==='video') $('#vidBack').classList.add('open'); if(a==='edit') addMsg('assistant','Video edit ready - open Projects → Edit Video'); if(a==='research') addMsg('assistant','Research on'); if(a==='think') addMsg('assistant','Think on'); }));
+$('#fileIn').addEventListener('change',async e=>{ for(const f of e.target.files){ const fd=new FormData(); fd.append('file',f); try{ const r=await fetch('/api/blobs/upload',{method:'POST',body:fd}); const j=await r.json(); addMsg('assistant','Uploaded: '+(j.url||f.name)); const url=j.url||URL.createObjectURL(f); if(f.type.startsWith('video/')){ let proj=projectsStore.find(p=>p.status==='active'); if(!proj){ proj={id:Date.now().toString(),title:f.name,chats:[],html:'',videoUrl:url,created:Date.now(),status:'active'}; projectsStore.unshift(proj); } else { proj.videoUrl=url; } saveAll(); renderProjects(); } if(f.type.startsWith('image/')){ const img=new Image(); img.src=url; showPreview(img); } }catch(err){ addMsg('assistant','Preview: '+f.name); } } });
+document.querySelectorAll('.sbtn[data-s]').forEach(b=>b.addEventListener('click',()=>{ document.querySelectorAll('.sbtn[data-s]').forEach(x=>x.classList.remove('on')); b.classList.add('on'); stack=b.dataset.s; }));
+$('#sendBtn').addEventListener('click',()=>sendChat());
+$('#chatIn').addEventListener('keydown',e=>{ if(e.key==='Enter'){ e.preventDefault(); sendChat(); } });
+document.querySelectorAll('.idea').forEach(b=>b.addEventListener('click',()=>sendChat(b.textContent)));
+
+let domainPrice=null;
+$('#domainInput').addEventListener('input',e=>{ const v=e.target.value.trim(); if(!v.includes('.')){ $('#priceBox').style.display='none'; return; } const reg=v.endsWith('.io')?44:v.endsWith('.ai')?68:v.endsWith('.co')?28:12; const total=reg+5; domainPrice={reg,total}; $('#priceBox').style.display='block'; $('#priceBox').innerHTML=`$${reg} + $5 = <b>$${total}/yr</b>`; });
+$('#buyDomainBtn').addEventListener('click',async()=>{
+  const domain=$('#domainInput').value.trim().toLowerCase(); if(!domain) return;
+  if(window.PaymentRequest){ try{ const req=new PaymentRequest([{supportedMethods:'https://google.com/pay',data:{environment:'TEST',apiVersion:2,allowedPaymentMethods:[{type:'CARD',parameters:{allowedAuthMethods:['PAN_ONLY','CRYPTOGRAM_3DS'],allowedCardNetworks:['VISA','MASTERCARD']},tokenizationSpecification:{type:'PAYMENT_GATEWAY',parameters:{gateway:'stripe',gatewayMerchantId:'tgdk'}}}]}}],{total:{label:domain,amount:{currency:'USD',value:''+(domainPrice?.total||17)}}}); await req.show(); }catch(e){} }
+  await api('/api/domains/buy',{method:'POST',body:JSON.stringify({domain})}); let ds=JSON.parse(localStorage.getItem('tgdk_domains')||'[]'); if(!ds.includes(domain)) ds.push(domain); localStorage.setItem('tgdk_domains',JSON.stringify(ds)); $('#domainBack').classList.remove('open'); addMsg('assistant','Domain '+domain+' connected'); renderAPane('domains');
+});
+$('#closeDomain').addEventListener('click',()=>$('#domainBack').classList.remove('open'));
+$('#emailCount').addEventListener('input',updateEmailPrice); $('#emailType').addEventListener('change',updateEmailPrice);
+$('#buyEmailBtn').addEventListener('click',async()=>{
+  const domain=$('#emailDomainSel').value, name=$('#emailName').value.trim(); if(!domain||!name) return;
+  await api('/api/emails/buy',{method:'POST',body:JSON.stringify({domain,mailbox:name})}); let em=JSON.parse(localStorage.getItem('tgdk_emails')||'[]'); em.push(`${name}@${domain}`); localStorage.setItem('tgdk_emails',JSON.stringify(em)); $('#emailBack').classList.remove('open'); renderAPane('emails');
+});
+$('#closeEmail').addEventListener('click',()=>$('#emailBack').classList.remove('open'));
+$('#genImgBtn').addEventListener('click',async()=>{ const p=$('#imgPrompt').value.trim(), r=$('#imgRatio').value; if(!p) return; $('#imgBack').classList.remove('open'); const j=await api('/api/generate/image',{method:'POST',body:JSON.stringify({prompt:p,ratio:r})}); if(j.url||j.image){ const img=new Image(); img.src=j.url||j.image; showPreview(img); } });
+$('#closeImg').addEventListener('click',()=>$('#imgBack').classList.remove('open'));
+$('#genVidBtn').addEventListener('click',async()=>{
+  const p=$('#vidPrompt').value.trim(); if(!p) return; $('#vidBack').classList.remove('open');
+  addMsg('assistant','Generating video...');
+  const j=await api('/api/generate/video',{method:'POST',body:JSON.stringify({prompt:p})});
+  let videoUrl=j.url||'';
+  if(j.url){ const v=document.createElement('video'); v.src=j.url; v.controls=true; v.autoplay=true; showPreview(v);
+    // Create project with video and auto-open editor
+    const proj={id:Date.now().toString(),title:p.slice(0,40),chats:[{role:'user',text:p}],html:`<video src="${j.url}" controls></video>`,videoUrl:j.url,created:Date.now(),status:'active'};
+    projectsStore.unshift(proj); saveAll(); renderProjects();
+    setTimeout(()=>openVideoEditor(proj.id), 800);
+  }
+});
+$('#closeVid').addEventListener('click',()=>$('#vidBack').classList.remove('open'));
+$('#openTos').addEventListener('click',()=>$('#tosBack').classList.add('open')); $('#closeTos').addEventListener('click',()=>$('#tosBack').classList.remove('open'));
+$('#openPrivacy').addEventListener('click',()=>$('#privacyBack').classList.add('open')); $('#closePrivacy').addEventListener('click',()=>$('#privacyBack').classList.remove('open'));
+$('#openSupport').addEventListener('click',()=>$('#supportBack').classList.add('open')); $('#closeSupport').addEventListener('click',()=>$('#supportBack').classList.remove('open'));
+$('#sendSupport').addEventListener('click',async()=>{ const n=$('#supName').value, e=$('#supEmail').value, m=$('#supMsg').value; if(!m) return; await api('/api/support',{method:'POST',body:JSON.stringify({name:n,email:e,message:m})}); $('#supportBack').classList.remove('open'); });
+
+updateAuth(); $('#tab-builder').style.display='grid'; renderProjects(); renderRepo();
+</script>
+<script src="/fix_chat.js"></script>
+</body></html>

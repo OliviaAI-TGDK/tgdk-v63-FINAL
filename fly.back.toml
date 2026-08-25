@@ -1,0 +1,12 @@
+app = "oliviaai-bfm"
+primary_region = "iad"
+[build]
+  dockerfile = "Dockerfile.back"
+[env]
+  PYTHONUNBUFFERED="1"
+  GPU_BACKEND="" # set via fly secrets set GPU_BACKEND=...
+[http_service]
+  internal_port=8080
+  force_https=true
+  auto_stop_machines=true
+  auto_start_machines=true

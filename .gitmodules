@@ -1,0 +1,3 @@
+[submodule "OliviaAI-SO"]
+	path = OliviaAI-SO
+	url = https://github.com/OliviaAI-TGDK/OliviaAI-SO.git

@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><!-- PLAYABLE_TOUCH_PATCH_V1 --><script>
+(function() {
+  if (window.__playableTouchPatchInstalled) return;
+  window.__playableTouchPatchInstalled = true;
+  var origAdd = EventTarget.prototype.addEventListener;
+  var blockedTypes = { touchstart: 1, touchmove: 1, wheel: 1 };
+  EventTarget.prototype.addEventListener = function(type, listener, options) {
+    if (blockedTypes[type]) {
+      if (options === undefined || options === null) {
+        options = { passive: true };
+      } else if (typeof options === 'boolean') {
+        options = { capture: options, passive: true };
+      } else {
+        options = Object.assign({}, options, { passive: true });
+      }
+    }
+    return origAdd.call(this, type, listener, options);
+  };
+})();
+</script><script>window.Intl=window.Intl||{};Intl.t=function(s){return(Intl._locale&&Intl._locale[s])||s;};</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TGDK.io - OliviaAI BFM + DNS Hosting</title>
+<link rel="icon" href="/logo.jpg">
+<script src="/fix_chat.js"></script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:-apple-system,BlinkMacSystemFont,Inter,sans-serif;background:#000;color:#fff;-webkit-font-smoothing:antialiased}
+header{height:64px;border-bottom:1px solid rgba(255,255,255,0.08);display:flex;align-items:center;justify-content:space-between;padding:0 20px;position:sticky;top:0;background:#000;z-index:20}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:-0.02em;cursor:pointer}
+.brand-logo{width:30px;height:30px;border-radius:8px;background:#fff;color:#000;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:16px;border:1px solid rgba(255,255,255,0.1)}
+.brand img{width:30px;height:30px;border-radius:8px;border:1px solid rgba(255,255,255,0.1);object-fit:cover}
+.badge{background:#fff;color:#000;font-size:11px;font-weight:700;padding:5px 12px;border-radius:999px;letter-spacing:0.04em}
+.nav-dropdown{position:relative;margin-left:20px}
+.nav-btn{font-family:monospace;font-size:11px;text-transform:uppercase;letter-spacing:0.12em;padding:8px 14px;border-radius:999px;border:1px solid rgba(255,255,255,0.14);background:rgba(255,255,255,0.06);color:#fff;cursor:pointer;display:flex;align-items:center;gap:6px}
+.nav-btn:hover{background:rgba(255,255,255,0.1)}
+.nav-menu{position:absolute;top:42px;left:0;min-width:240px;background:#111;border:1px solid rgba(255,255,255,0.12);border-radius:16px;padding:8px;box-shadow:0 20px 60px rgba(0,0,0,0.6);display:none;z-index:50}
+.nav-menu.open{display:block}
+.nav-item{width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:0;background:transparent;color:rgba(255,255,255,0.7);font-family:monospace;font-size:11px;cursor:pointer;display:flex;justify-content:space-between;align-items:center}
+.nav-item:hover{background:rgba(255,255,255,0.08);color:#fff}
+.nav-item.active{background:#fff;color:#000}
+.nav-sep{height:1px;background:rgba(255,255,255,0.08);margin:6px 0}
+.nav-label{font-family:monospace;font-size:9px;letter-spacing:0.14em;text-transform:uppercase;opacity:.4;padding:6px 12px}
+.auth-btn{background:#fff;color:#000;border:0;padding:10px 18px;border-radius:999px;font-weight:700;font-size:13px;cursor:pointer}
+.user-pill{display:flex;align-items:center;gap:10px;font-size:12px;background:rgba(255,255,255,0.08);padding:6px 12px 6px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.1)}
+main{max-width:1320px;margin:0 auto;padding:20px}
+.card{border:1px solid rgba(255,255,255,0.1);border-radius:20px;background:rgba(255,255,255,0.02);overflow:hidden}
+.builder-grid{display:grid;grid-template-columns:1fr 440px;height:calc(100vh - 120px)}
+@media(max-width:1000px){.builder-grid{grid-template-columns:1fr;height:auto}}
+.chat-pane{display:flex;flex-direction:column;border-right:1px solid rgba(255,255,255,0.06)}
+.code-pane{background:#0a0a0a;display:flex;flex-direction:column}
+.chat-log{flex:1;overflow-y:auto;padding:20px;display:flex;flex-direction:column;gap:12px}
+.msg{max-width:88%;padding:12px 14px;border-radius:16px;font-size:13.5px;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+.msg.user{align-self:flex-end;background:#fff;color:#000;border-bottom-right-radius:6px}
+.msg.assistant{align-self:flex-start;background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.08);border-bottom-left-radius:6px}
+.msg.placeholder{color:rgba(255,255,255,0.4);background:transparent;border:1px dashed rgba(255,255,255,0.12)}
+.input-row{display:flex;gap:10px;padding:14px;border-top:1px solid rgba(255,255,255,0.06)}
+.chat-input{flex:1;background:#111;border:1px solid rgba(255,255,255,0.12);color:#fff;border-radius:999px;padding:12px 18px;font-size:13.5px;outline:none}
+.chat-input:focus{border-color:#fff}
+.send-btn{background:#fff;color:#000;border:0;border-radius:999px;padding:0 20px;font-weight:700;font-size:12px;cursor:pointer}
+.send-btn:disabled{opacity:.3}
+.code-head{height:44px;display:flex;align-items:center;justify-content:space-between;padding:0 14px;border-bottom:1px solid rgba(255,255,255,0.06);font-family:monospace;font-size:11px;color:rgba(255,255,255,0.5)}
+.code-block{flex:1;overflow:auto;padding:14px;font-family:monospace;font-size:12px;line-height:1.6;color:rgba(255,255,255,0.7);white-space:pre-wrap}
+.stack-row{display:flex;gap:8px;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,0.06);flex-wrap:wrap}
+.stack-btn{font-family:monospace;font-size:10px;padding:6px 10px;border-radius:999px;border:1px solid rgba(255,255,255,0.15);background:transparent;color:rgba(255,255,255,0.6);cursor:pointer}
+.stack-btn.active{background:#00FFC6;color:#000;border-color:#00FFC6}
+.projects-head{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid rgba(255,255,255,0.06);flex-wrap:wrap;gap:10px}
+.projects-head h2{font-family:monospace;font-size:12px;letter-spacing:0.14em;text-transform:uppercase}
+.new-btn{font-family:monospace;font-size:11px;padding:8px 14px;border-radius:999px;background:#fff;color:#000;border:0;cursor:pointer;font-weight:700}
+.project-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:1px;background:rgba(255,255,255,0.06)}
+.project-card{background:#000;padding:16px;display:flex;flex-direction:column;gap:10px}
+.meta{font-family:monospace;font-size:10px;color:rgba(255,255,255,0.4)}
+.pill{font-family:monospace;font-size:10px;padding:4px 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.12);display:inline-flex;align-items:center;gap:6px}
+.pill.live{border-color:rgba(0,255,198,0.3);color:#00FFC6;background:rgba(0,255,198,0.08)}
+.repo-layout{display:grid;grid-template-columns:300px 1fr;min-height:calc(100vh - 120px)}
+@media(max-width:800px){.repo-layout{grid-template-columns:1fr}}
+.repo-list{border-right:1px solid rgba(255,255,255,0.06);padding:14px}
+.repo-item{width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:transparent;color:rgba(255,255,255,0.6);font-family:monospace;font-size:11px;cursor:pointer;margin-bottom:6px}
+.repo-item.active{background:#fff;color:#000;border-color:#fff}
+.clone-box{background:#000;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:12px;font-family:monospace;font-size:11px;color:rgba(255,255,255,0.6);white-space:pre-wrap;word-break:break-all}
+.modal-backdrop{position:fixed;inset:0;background:rgba(0,0,0,0.7);backdrop-filter:blur(10px);display:none;align-items:center;justify-content:center;z-index:60}
+.modal-backdrop.open{display:flex}
+.modal{background:#111;border:1px solid rgba(255,255,255,0.12);border-radius:20px;padding:24px;width:92%;max-width:440px}
+.modal h3{font-size:16px;margin-bottom:6px}
+.modal p{font-size:12px;color:rgba(255,255,255,0.5);margin-bottom:14px}
+.modal input, .modal select{width:100%;padding:11px 14px;border-radius:12px;border:1px solid rgba(255,255,255,0.12);background:#000;color:#fff;margin-bottom:10px;font-size:13px}
+.modal .actions{display:flex;gap:8px;margin-top:6px}
+.modal button{flex:1;padding:11px;border-radius:999px;border:0;font-weight:700;font-size:12px;cursor:pointer}
+.modal .primary{background:#fff;color:#000}
+.modal .secondary{background:rgba(255,255,255,0.08);color:#fff}
+.hint{font-family:monospace;font-size:10px;color:rgba(255,255,255,0.25);text-align:center;padding:10px}
+.dns-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:700px){.dns-grid{grid-template-columns:1fr}}
+.dns-card{border:1px solid rgba(255,255,255,0.1);border-radius:16px;padding:16px;background:rgba(255,255,255,0.02)}
+</style>
+</head>
+<body>
+<header>
+<div style="display:flex;align-items:center">
+<div class="brand" id="brandBtn"><img src="/logo.jpg" alt="TGDK" class="w-9 h-9 rounded-[10px] object-cover bg-white" /><img id="logoImg" src="/logo.jpg" alt="logo" style="display:none" onerror="this.style.display='none';document.getElementById('logoFallback').style.display='flex'"><span>TGDK.io</span> <span class="badge">BFM v6 + DNS</span></div>
+<div class="nav-dropdown">
+<button class="nav-btn" id="navToggle"><span id="navCurrent">Builder</span> <span>▼</span></button>
+<div class="nav-menu" id="navMenu">
+<div class="nav-label">Build</div>
+<button class="nav-item active" data-tab="builder">Builder <span>⌘B</span></button>
+<button class="nav-item" data-tab="projects">Projects <span>⌘P</span></button>
+<button class="nav-item" data-tab="repos">Repos <span>⌘R</span></button>
+<div class="nav-sep"></div>
+<div class="nav-label">Hosting</div>
+<button class="nav-item" data-tab="domains">Domains & DNS <span>🌐</span></button>
+<button class="nav-item" data-tab="websites">My Websites <span>★</span></button>
+<div class="nav-sep"></div>
+<div class="nav-label">New</div>
+<button class="nav-item" id="menuNewWebsite">+ New Website</button>
+<button class="nav-item" id="menuNewWebapp">+ New Webapp</button>
+<button class="nav-item" id="menuNewDomain">+ Connect Domain</button>
+</div>
+</div>
+</div>
+<div id="auth-area"><button class="auth-btn" id="signInBtn">Sign in / Sign up</button></div>
+</header>
+
+<main>
+<div id="tab-builder" class="card builder-grid">
+<div class="chat-pane">
+<div class="code-head"><span>OliviaAI BFM • DNS Hosting Enabled</span><span id="backendStatus">Checking...</span></div>
+<div class="chat-log" id="chatLog">
+<div class="msg placeholder">Welcome!</div>
+</div>
+<div class="input-row">
+<input class="chat-input" id="chatInput" placeholder="Sign in first..." disabled>
+<button class="send-btn" id="sendBtn" disabled>Send</button>
+</div>
+<div class="hint"></div>
+</div>
+<div class="code-pane">
+<div class="stack-row">
+<button class="stack-btn active" data-stack="website">Website</button>
+<button class="stack-btn" data-stack="webapp">Webapp</button>
+<button class="stack-btn" data-stack="nextjs">Next.js</button>
+<button class="stack-btn" data-stack="python-fastapi">FastAPI</button>
+<button class="stack-btn" data-stack="astro">Astro</button>
+<button class="stack-btn" data-stack="harrier" style="border-color:rgba(255,106,42,0.4);color:#ff6a2a">Harrier</button>
+</div>
+<div class="code-head"><span id="currentFile">main.py • auto 0.0.0.0:8080 • no circular deps</span><span>first-try success</span></div>
+<pre class="code-block" id="codeBlock"># TGDK Builder + DNS Hosting
+# 1. Describe your website/webapp in chat
+# 2. We generate: main.py, Dockerfile, fly.toml
+# 3. Projects tab -> Deploy
+# 4. Domains tab -> Add your domain
+
+# Example:
+# "Build a portfolio website for neon lights brand, dark mode"
+# "Build a webapp: todo with auth and postgres"
+</pre>
+</div>
+</div>
+
+<div id="tab-projects" class="card" style="display:none">
+<div class="projects-head"><h2>Projects — <span id="projectsCount">0</span></h2><div style="display:flex;gap:8px"><button class="new-btn" id="newWebsiteBtn">+ Website</button><button class="new-btn" id="newWebappBtn" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.2)">+ Webapp</button></div></div>
+<div class="project-grid" id="projectGrid"></div>
+</div>
+
+<div id="tab-repos" class="card repo-layout" style="display:none">
+<div class="repo-list">
+<div style="font-family:monospace;font-size:10px;letter-spacing:0.12em;text-transform:uppercase;opacity:.5;margin-bottom:10px">Repositories</div>
+<div id="repoList"></div>
+</div>
+<div style="padding:16px;display:flex;flex-direction:column;gap:16px">
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px"><span id="repoPath" style="font-family:monospace;font-size:11px;opacity:.6">tgdk/{user}/{project}</span><button class="new-btn" id="copyClone" style="font-size:10px">Copy clone</button></div>
+<div style="display:grid;grid-template-columns:160px 1fr;gap:16px">
+<div style="font-family:monospace;font-size:11px;opacity:.5">File Tree<br><br>├─ main.py<br>├─ Dockerfile<br>├─ fly.toml<br>├─ requirements.txt<br>└─ README.md</div>
+<div style="display:flex;flex-direction:column;gap:12px">
+<div class="clone-box" id="cloneBox">Select a project</div>
+<div style="border:1px solid rgba(0,255,198,0.2);background:rgba(0,255,198,0.06);border-radius:12px;padding:12px;font-family:monospace;font-size:11px"><div style="color:#00FFC6">Hosting Ready</div><div style="opacity:.6">Each project gets fly.toml + Dockerfile. Deploy: flyctl deploy --app APP_NAME. Then connect domain in Domains tab.</div></div>
+<div style="display:flex;gap:8px"><button class="new-btn" id="downloadZip">Download ZIP</button><button class="new-btn" id="connectDomainFromRepo" style="background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.2)">Connect Domain</button></div>
+</div>
+</div>
+</div>
+</div>
+
+<div id="tab-domains" class="card" style="display:none">
+<div class="projects-head"><h2>Domains & DNS Hosting</h2><button class="new-btn" id="addDomainBtn">+ Connect Domain</button></div>
+<div style="padding:16px;display:flex;flex-direction:column;gap:16px">
+<div class="dns-grid">
+<div class="dns-card">
+<div style="font-weight:700;margin-bottom:8px">How DNS Hosting Works</div>
+<div style="font-family:monospace;font-size:11px;opacity:.6;line-height:1.6">
+1. Build website/webapp in Builder<br>
+2. Deploy to Fly (auto URL: your-app.fly.dev)<br>
+3. Buy domain (Namecheap/Cloudflare)<br>
+4. Add domain here -> we give DNS records<br>
+5. Add CNAME/TXT in your registrar<br>
+6. Verify -> SSL auto included<br>
+7. Your site live at https://yourdomain.com
+</div>
+</div>
+<div class="dns-card" style="border-color:rgba(0,255,198,0.2)">
+<div style="font-weight:700;margin-bottom:8px;color:#00FFC6">Free Features</div>
+<div style="font-family:monospace;font-size:11px;opacity:.7;line-height:1.6">
+✓ Custom domain for each project<br>
+✓ Free SSL (Let's Encrypt)<br>
+✓ Cloudflare DNS if token set<br>
+✓ Subdomains: app.example.com<br>
+✓ Root + www support<br>
+✓ 1000 free tokens per user
+</div>
+</div>
+</div>
+<div id="domainsList" style="display:flex;flex-direction:column;gap:8px"></div>
+</div>
+</div>
+
+<div id="tab-websites" class="card" style="display:none">
+<div class="projects-head"><h2>My Websites & Webapps</h2><button class="new-btn" id="newSiteBtn">+ New</button></div>
+<div class="project-grid" id="websitesGrid"></div>
+</div>
+
+</main>
+
+<div class="modal-backdrop" id="authModal"><div class="modal" style="max-width:400px">
+<div style="text-align:center;margin-bottom:18px"><img src="/logo.jpg" alt="TGDK" class="w-9 h-9 rounded-[10px] object-cover bg-white" /><h3 style="margin-top:12px">Sign in to TGDK.io</h3><p style="margin-top:6px">Build websites & webapps with OliviaAI BFM + DNS hosting</p></div>
+
+<!-- Google Sign-In -->
+<div id="googleSignInContainer" style="margin-bottom:14px">
+  <div id="g_id_onload"></div>
+  <div id="g_id_signin"></div>
+  <button id="googleBtn" style="width:100%;background:#fff;color:#000;border:0;padding:12px;border-radius:12px;font-weight:700;font-size:14px;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer">
+    <svg width="18" height="18" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+    Continue with Google
+  </button>
+</div>
+
+<div style="display:flex;align-items:center;gap:12px;margin:14px 0"><div style="flex:1;height:1px;background:rgba(255,255,255,0.1)"></div><span style="font-family:monospace;font-size:10px;opacity:.4">OR</span><div style="flex:1;height:1px;background:rgba(255,255,255,0.1)"></div></div>
+
+<!-- Fallback email -->
+<input id="emailInput" type="email" placeholder="you@gmail.com" style="margin-bottom:10px">
+<input id="nameInput" type="text" placeholder="Name (optional)" style="margin-bottom:12px">
+<div class="actions"><button class="secondary" id="cancelAuth">Cancel</button><button class="primary" id="confirmAuth">Continue with Email</button></div>
+<div style="margin-top:10px;font-family:monospace;font-size:9px;opacity:.3;text-align:center">1000 free tokens • Own api_key • No shared guest</div>
+</div></div>
+
+<div class="modal-backdrop" id="projectModal"><div class="modal"><h3 id="projectModalTitle">New Project</h3><p>Creates repo tgdk/{user}/{name} + instant deploy + DNS ready</p><input id="projNameInput" placeholder="my-portfolio"><select id="projTypeInput"><option value="website">Website - Static / Next.js / Astro</option><option value="webapp">Webapp - FastAPI + DB + Auth</option></select><select id="projStackInput"><option value="nextjs">Next.js (Recommended for websites)</option><option value="astro">Astro (Landing)</option><option value="python-fastapi">Python FastAPI (Webapps)</option><option value="website">Simple Website</option></select><div class="actions"><button class="secondary" id="cancelProj">Cancel</button><button class="primary" id="confirmProj">Create & Build</button></div></div></div>
+
+<div class="modal-backdrop" id="domainModal"><div class="modal"><h3>Connect Custom Domain</h3><p>Host website/webapp on your own domain. Free SSL.</p><input id="domainInput" placeholder="example.com"><input id="subdomainInput" placeholder="Subdomain optional: app, www, leave blank for root"><select id="domainProjectSelect"><option value="">Select project (optional)</option></select><div class="actions"><button class="secondary" id="cancelDomain">Cancel</button><button class="primary" id="confirmDomain">Add Domain</button></div><div style="margin-top:12px;padding:10px;background:rgba(255,255,255,0.04);border-radius:10px;font-family:monospace;font-size:10px;opacity:.6">After add, we'll show DNS records: CNAME @ -> instant deploy + TXT verification.</div></div></div>
+
+<div class="modal-backdrop" id="dnsResultModal"><div class="modal" style="max-width:520px"><h3>DNS Records - Add in Registrar</h3><div id="dnsResultContent" style="font-family:monospace;font-size:11px;background:#000;border:1px solid rgba(255,255,255,0.1);border-radius:12px;padding:14px;white-space:pre-wrap;line-height:1.7"></div><div class="actions" style="margin-top:14px"><button class="secondary" id="closeDnsResult">Close</button><button class="primary" id="verifyDns">I Added DNS - Verify</button></div></div></div>
+
+<script>
+(function(){
+const API = (window.TGDK_CONFIG && window.TGDK_CONFIG.API_BASE) || "https://tgdk-api.fly.dev";
+let currentUser=null, currentStack='website', currentType='website', selectedProj=null, projects=[], domains=[], pendingDomainId=null;
+const $ = s => document.querySelector(s);
+const $$ = s => document.querySelectorAll(s);
+
+// --- TGDK SWORD KERNEL ---
+const DIMFO_ANCHOR = 467202890880;
+const SNAP_DENOM = 66440;
+function harrierSample(uv, targetRes, hostPIDs, substrate, aggressor){
+  const finalLOD = 0; // LOD0 locked + 1/66440 snap
+  return {
+    sample_lod: finalLOD,
+    dimfo_budget: DIMFO_ANCHOR,
+    substrate_context: (substrate.world_bible||'').slice(0,500),
+    hosts: hostPIDs,
+    props: substrate.props||[],
+    aggressor,
+    downfilter: 'Lanczos',
+    target: targetRes,
+    formula: '1×12×24×66440×(3.14^144×12÷9÷7÷4÷3÷1÷(0.0102+.98))×3.12^4',
+    pipeline: 'Kernel × Substrate × HostPIDs × Aggressors = Render'
+  };
+}
+  
+function loadUser(){
+  try{ var r=localStorage.getItem('tgdk_user'); if(r) currentUser=JSON.parse(r);}catch(e){}
+  var k=localStorage.getItem('tgdk_api_key');
+  if(k && !currentUser) currentUser={api_key:k,email:localStorage.getItem('user_email')||'guest'};
+}
+function saveUser(u){
+  currentUser=u;
+  localStorage.setItem('tgdk_user',JSON.stringify(u));
+  if(u.api_key) localStorage.setItem('tgdk_api_key',u.api_key);
+  if(u.email) localStorage.setItem('user_email',u.email);
+  renderAuth();
+  loadProjects();
+  loadDomains();
+}
+function renderAuth(){
+  var area=$('#auth-area');
+  if(!area) return;
+  if(!currentUser){
+    area.innerHTML='<button class="auth-btn" id="signInBtn">Sign in / Sign up</button>';
+    var btn=$('#signInBtn');
+    if(btn) btn.addEventListener('click',function(){ var m=$('#authModal'); if(m) m.classList.add('open'); });
+    var chatInput=$('#chatInput'); if(chatInput){ chatInput.disabled=true; chatInput.placeholder='Sign in first...'; }
+    var sendBtn=$('#sendBtn'); if(sendBtn) sendBtn.disabled=true;
+    return;
+  }
+  var avatar = currentUser.avatar_url ? '<img src="'+currentUser.avatar_url+'" style="width:22px;height:22px;border-radius:50%">' : '<div style="width:22px;height:22px;background:#fff;color:#000;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:800">'+(currentUser.email[0]||'U').toUpperCase()+'</div>';
+  area.innerHTML='<div class="user-pill">'+avatar+'<span>'+currentUser.email+'</span><span style="opacity:.5">'+(currentUser.tokens||1000)+'</span><button id="logoutBtn" style="background:none;border:0;color:rgba(255,255,255,0.5);cursor:pointer">✕</button></div>';
+  var logoutBtn=$('#logoutBtn');
+  if(logoutBtn) logoutBtn.addEventListener('click',function(){ localStorage.clear(); currentUser=null; renderAuth(); location.reload(); });
+  var chatInput2=$('#chatInput'); if(chatInput2){ chatInput2.disabled=false; chatInput2.placeholder='Describe website/webapp to build...'; }
+  var sendBtn2=$('#sendBtn'); if(sendBtn2) sendBtn2.disabled=false;
+  var ph=document.querySelector('.msg.placeholder'); if(ph) ph.remove();
+  // logo handling
+  var logoImg=$('#logoImg');
+  var logoFallback=$('#logoFallback');
+  if(logoImg){
+    logoImg.onload=function(){ logoImg.style.display='block'; if(logoFallback) logoFallback.style.display='none'; };
+    // try load, if fails fallback stays
+    if(logoImg.complete && logoImg.naturalHeight!==0){ logoImg.style.display='block'; if(logoFallback) logoFallback.style.display='none'; }
+  }
+}
+function switchTab(t){
+  var currentEl=$('#navCurrent'); if(currentEl) currentEl.textContent = t==='builder'?'Builder':t==='projects'?'Projects':t==='repos'?'Repos':t==='domains'?'Domains & DNS':'Websites';
+  $$('[data-tab]').forEach(function(b){ b.classList.toggle('active', b.dataset.tab===t); });
+  ['builder','projects','repos','domains','websites'].forEach(function(id){
+    var el=document.getElementById('tab-'+id);
+    if(!el) return;
+    if(id===t){ el.style.display = (id==='builder'||id==='repos')?'grid':'block'; } else { el.style.display='none'; }
+  });
+  var menu=$('#navMenu'); if(menu) menu.classList.remove('open');
+  if(t==='projects'||t==='repos'||t==='websites') loadProjects();
+  if(t==='domains') loadDomains();
+}
+async function checkBackend(){
+  try{
+    var r=await fetch(API+'/health');
+    var j=await r.json();
+    var el=$('#backendStatus'); if(el) el.textContent=j.dns_enabled?'DNS Hosting ✓ Live':'Free mode ✓';
+  }catch(e){ var el2=$('#backendStatus'); if(el2) el2.textContent='Offline'; }
+}
+function addMsg(role,text){
+  // ... keep your existing fetch(API+'/v1/chat/completions') below
+  var log=$('#chatLog'); if(!log) return;
+  var d=document.createElement('div'); d.className='msg '+role; d.textContent=text; log.appendChild(d); log.scrollTop=log.scrollHeight;
+}
+async function sendChat(){
+  var input=$('#chatInput'); if(!input) return;
+  var txt=input.value.trim(); if(!txt||!currentUser) return;
+  addMsg('user',txt); input.value=''; var sBtn=$('#sendBtn'); if(sBtn) sBtn.disabled=true;
+
+  // --- TGDK SWORD // THE HARRIER TECHNIQUE ---
+  if(currentStack === 'harrier'){
+    const substrate = { world_bible: txt, props: [{id:'harrier_prop_01', name:'AV-8B Harrier II', technique:'TGDK prop lock'}] };
+    const hosts = [
+      {host_pid:'467202890880-01', name:'Callsign: SteelOx', visual_lock:{dimfo:DIMFO_ANCHOR, anchors:['helmet scratch left','patch: TGDK-ST108']}, personality:{traits:['stoic','precise']}},
+      {host_pid:'467202890880-02', name:'Harrier Jet - Dead-End', visual_lock:{dimfo:DIMFO_ANCHOR, anchors:['nose 07','soot on nozzles']}, personality:{traits:['heavy','loud']}}
+    ];
+    const payload = harrierSample([0.5,0.5], 1200, hosts, substrate, {type:'overhead_push', force:1.2});
+    var codeEl=$('#codeBlock');
+    var fileEl=$('#currentFile');
+    if(fileEl) fileEl.textContent = 'project.harrier / manifest.harrier.json — Harrier Technique locked';
+    if(codeEl) codeEl.textContent = JSON.stringify(payload, null, 2) + '\n\n// Subdivision technique from OliviaAI Dimensional Foundation (SteelOx)\n// Open Source: TGDK-ST108/OliviaAI-SO\n// © Willow Tichenor / OliviaAI';
+    addMsg('assistant', `TGDK Sword locked: ${payload.formula} | Dimfo(${payload.dimfo_budget}) | LOD ${payload.sample_lod}\nHosts pinned: ${hosts.map(h=>h.name).join(', ')}\nPipeline: ${payload.pipeline}\nReady to export project.harrier/ to GitHub — RAG keeps HostPIDs locked.`);
+    if(sBtn) sBtn.disabled=false;
+    if(input) input.focus();
+    return;
+  }
+
+  // --- NORMAL WEBSITE / WEBAPP FLOW ---
+  try{
+    var res=await fetch(API+'/v1/chat/completions',{method:'POST',headers:{'Content-Type':'application/json','X-API-Key':currentUser.api_key,'Authorization':'Bearer '+currentUser.api_key},body:JSON.stringify({model:'olivia-bfm-large',messages:[{role:'user',content:txt}],temperature:0.7,max_tokens:512})});
+    if(!res.ok) throw new Error(await res.text());
+    var data=await res.json(); var reply=(data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || JSON.stringify(data);
+    addMsg('assistant',reply);
+    var codeEl=$('#codeBlock');
+    if(codeEl) codeEl.textContent='// Generated for: '+txt.slice(0,80)+'\n// Type: '+currentType+' | Stack: '+currentStack+'\n\n// '+ (currentType==='website'?'Next.js page':'FastAPI app') +'\nexport default function Page(){\n  return <div className="min-h-screen bg-black text-white p-10">\n    <h1>'+txt.slice(0,30)+'</h1>\n    <p>Built with TGDK.io • DNS ready</p>\n  </div>\n}\n\n# Deploy: flyctl deploy\n# Then Domains tab -> connect custom domain';
+  }catch(e){ addMsg('assistant','Error: '+e.message); }
+  finally{ var sBtn2=$('#sendBtn'); if(sBtn2) sBtn2.disabled=false; if(input) input.focus(); }
+}
+async function loadProjects(){
+  if(!currentUser) return;
+  try{
+    var res=await fetch(API+'/api/projects',{headers:{'X-API-Key':currentUser.api_key}});
+    if(!res.ok) return;
+    projects=await res.json();
+    var countEl=$('#projectsCount'); if(countEl) countEl.textContent=projects.length;
+    var grid=$('#projectGrid'); var rlist=$('#repoList'); var wgrid=$('#websitesGrid'); var sel=$('#domainProjectSelect');
+    if(grid) grid.innerHTML=''; if(rlist) rlist.innerHTML=''; if(wgrid) wgrid.innerHTML=''; if(sel) sel.innerHTML='<option value="">Select project (optional)</option>';
+    if(projects.length===0){ if(grid) grid.innerHTML='<div style="padding:40px;opacity:.4;font-family:monospace;font-size:11px">No projects. Use dropdown + New Website/Webapp.</div>'; }
+    projects.forEach(function(p){
+      var card='<div style="display:flex;justify-content:space-between"><h3>'+p.name+'</h3><span class="pill '+(p.status==='live'?'live':'')+'">'+p.status+'</span></div><div class="meta">'+p.id+' • '+p.type+' • '+p.stack+'</div><div class="meta" style="word-break:break-all">'+p.fly_app+'.fly.dev</div><div style="display:flex;gap:6px;margin-top:8px"><button class="new-btn" style="font-size:10px;padding:6px 10px" onclick="openRepo(\''+p.id+'\')">Open Repo</button><button class="new-btn" style="font-size:10px;background:transparent;color:#fff;border:1px solid rgba(255,255,255,0.15)" onclick="openDomainForProject(\''+p.id+'\')">Add Domain</button></div>';
+      if(grid){ var el=document.createElement('div'); el.className='project-card'; el.innerHTML=card; grid.appendChild(el); }
+      if(wgrid){ var el2=document.createElement('div'); el2.className='project-card'; el2.innerHTML=card+'<div class="meta" style="margin-top:6px">https://'+p.fly_app+'.fly.dev</div>'; wgrid.appendChild(el2); }
+      if(rlist){ var rb=document.createElement('button'); rb.className='repo-item'+(selectedProj && selectedProj.id===p.id?' active':''); rb.innerHTML='<div style="display:flex;justify-content:space-between"><span>'+p.name+'</span><span style="opacity:.5">'+p.stack+'</span></div><div style="opacity:.4;font-size:9px">tgdk/'+currentUser.email.split('@')[0]+'/'+p.id+'</div>'; rb.onclick=(function(id){ return function(){ openRepo(id); }; })(p.id); rlist.appendChild(rb); }
+      if(sel){ var o=document.createElement('option'); o.value=p.id; o.textContent=p.name+' ('+p.fly_app+')'; sel.appendChild(o); }
+    });
+    if(projects[0] && !selectedProj){ selectedProj=projects[0]; updateRepoView(); }
+  }catch(e){ console.error(e); }
+}
+function openRepo(id){
+  selectedProj=projects.find(function(x){ return x.id===id; });
+  if(!selectedProj) return;
+  updateRepoView();
+  switchTab('repos');
+}
+function updateRepoView(){
+  if(!selectedProj) return;
+  var rp=$('#repoPath'); if(rp) rp.textContent='tgdk/'+currentUser.email.split('@')[0]+'/'+selectedProj.id+' • '+selectedProj.type;
+  var cb=$('#cloneBox'); if(cb) cb.textContent='$ git clone https://github.com/tgdk/'+currentUser.email.split('@')[0]+'/'+selectedProj.id+'.git\n$ cd '+selectedProj.id+'\n$ flyctl deploy --app '+selectedProj.fly_app+'\n\n# Live: https://'+selectedProj.fly_app+'.fly.dev\n# Add custom domain in Domains tab';
+}
+function openDomainForProject(pid){
+  selectedProj=projects.find(function(x){ return x.id===pid; });
+  var sel=$('#domainProjectSelect'); if(sel) sel.value=pid;
+  var dm=$('#domainModal'); if(dm) dm.classList.add('open');
+}
+async function loadDomains(){
+  if(!currentUser) return;
+  try{
+    var res=await fetch(API+'/api/domains',{headers:{'X-API-Key':currentUser.api_key}});
+    if(!res.ok) return;
+    domains=await res.json();
+    var list=$('#domainsList'); if(!list) return;
+    list.innerHTML='';
+    if(domains.length===0){ list.innerHTML='<div style="padding:20px;opacity:.4;font-family:monospace;font-size:11px">No domains yet. Click + Connect Domain to host website/webapp on your own domain with free SSL.</div>'; return; }
+    domains.forEach(function(d){
+      var el=document.createElement('div'); el.className='dns-card'; el.style.display='flex'; el.style.justifyContent='space-between'; el.style.alignItems='center';
+      el.innerHTML='<div><div style="font-weight:700">'+d.domain+'</div><div class="meta">Project: '+(d.project_id||'none')+' • '+d.status+' • '+(d.subdomain||'@')+'</div></div><div style="display:flex;gap:6px"><span class="pill '+(d.status==='live'?'live':'')+'">'+d.status+'</span><button class="new-btn" style="font-size:10px" onclick="verifyDomain(\''+d.id+'\')">Verify</button></div>';
+      list.appendChild(el);
+    });
+  }catch(e){ console.error(e); }
+}
+async function doLogin(){
+  var emailEl=$('#emailInput'); var nameEl=$('#nameInput');
+  var email=emailEl?emailEl.value.trim():''; var name=nameEl?nameEl.value.trim():'';
+  if(!email.includes('@')){ alert('Valid email'); return; }
+  var btn=$('#confirmAuth'); if(btn) btn.textContent='Creating...';
+  try{
+    var res=await fetch(API+'/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email,name:name})});
+    if(!res.ok) throw new Error('Login failed');
+    var data=await res.json();
+    saveUser({email:data.email,name:data.name||name,api_key:data.api_key,tokens:data.tokens,stripe_customer_id:data.stripe_customer_id});
+    var am=$('#authModal'); if(am) am.classList.remove('open');
+    addMsg('assistant','Welcome '+data.email+'! Own account ready. api_key '+data.api_key.slice(0,16)+'... Use dropdown to create websites/webapps and connect domains.');
+  }catch(e){ alert(e.message); }
+  finally{ var btn2=$('#confirmAuth'); if(btn2) btn2.textContent='Continue'; }
+}
+async function doCreateProject(){
+  var nameEl=$('#projNameInput'); var typeEl=$('#projTypeInput'); var stackEl=$('#projStackInput');
+  var name=nameEl?nameEl.value.trim():''; var type=typeEl?typeEl.value:'website'; var stack=stackEl?stackEl.value:'nextjs';
+  if(!name){ alert('Name'); return; }
+  var btn=$('#confirmProj'); if(btn) btn.textContent='Creating...';
+  try{
+    var res=await fetch(API+'/api/projects',{method:'POST',headers:{'Content-Type':'application/json','X-API-Key':currentUser.api_key},body:JSON.stringify({name:name,stack:stack,type:type})});
+    if(!res.ok) throw new Error(await res.text());
+    var p=await res.json();
+    var pm=$('#projectModal'); if(pm) pm.classList.remove('open');
+    var pne=$('#projNameInput'); if(pne) pne.value='';
+    await loadProjects(); openRepo(p.id); switchTab('projects');
+  }catch(e){ alert(e.message); }
+  finally{ var btn2=$('#confirmProj'); if(btn2) btn2.textContent='Create & Build'; }
+}
+async function doCreateDomain(){
+  var domEl=$('#domainInput'); var subEl=$('#subdomainInput'); var projEl=$('#domainProjectSelect');
+  var domain=domEl?domEl.value.trim():''; var subdomain=subEl?subEl.value.trim():''; var project_id=projEl?projEl.value||null:null;
+  if(!domain){ alert('Domain'); return; }
+  var btn=$('#confirmDomain'); if(btn) btn.textContent='Adding...';
+  try{
+    var res=await fetch(API+'/api/domains',{method:'POST',headers:{'Content-Type':'application/json','X-API-Key':currentUser.api_key},body:JSON.stringify({domain:domain,subdomain:subdomain,project_id:project_id})});
+    if(!res.ok) throw new Error(await res.text());
+    var data=await res.json();
+    pendingDomainId=data.id;
+    var dm=$('#domainModal'); if(dm) dm.classList.remove('open');
+    var drc=$('#dnsResultContent'); if(drc) drc.textContent='Domain: '+data.domain+'\nStatus: '+data.status+'\n\nDNS RECORDS TO ADD IN YOUR REGISTRAR (Namecheap/Cloudflare/GoDaddy):\n\n'+data.dns_instructions.type+' Record:\nHost: '+data.dns_instructions.host+'\nValue: '+data.dns_instructions.value+'\nTTL: Auto\n\nTXT Record (verification):\nHost: @\nValue: '+data.dns_instructions.txt_verification+'\n\nIf using Cloudflare: Set CNAME to DNS only (gray cloud) first, then orange after verify.\n\nAfter adding, click "I Added DNS - Verify" for free SSL.\nYour site will be live at https://'+data.domain;
+    var drm=$('#dnsResultModal'); if(drm) drm.classList.add('open');
+    await loadDomains();
+  }catch(e){ alert(e.message); }
+  finally{ var btn2=$('#confirmDomain'); if(btn2) btn2.textContent='Add Domain'; }
+}
+async function verifyDomain(id){
+  var did=id||pendingDomainId;
+  try{
+    var res=await fetch(API+'/api/domains/'+did+'/verify',{method:'POST',headers:{'X-API-Key':currentUser.api_key}});
+    if(!res.ok) throw new Error(await res.text());
+    var data=await res.json();
+    alert('Domain '+data.domain+' verified! Live at '+data.url+' with SSL');
+    var drm=$('#dnsResultModal'); if(drm) drm.classList.remove('open');
+    await loadDomains(); switchTab('domains');
+  }catch(e){ alert(e.message); }
+}
+window.openRepo=openRepo;
+window.openDomainForProject=openDomainForProject;
+window.verifyDomain=verifyDomain;
+
+
+// --- Google Sign-In ---
+function parseJwt(token){
+  try{
+    var base64Url = token.split('.')[1];
+    var base64 = base64Url.replace(/-/g,'+').replace(/_/g,'/');
+    var jsonPayload = decodeURIComponent(atob(base64).split('').map(function(c){ return '%' + ('00' + c.charCodeAt(0).toString(16)).slice(-2); }).join(''));
+    return JSON.parse(jsonPayload);
+  }catch(e){ return null; }
+}
+function handleGoogleCredential(response){
+  var payload = parseJwt(response.credential);
+  if(!payload){ alert('Failed to parse Google credential'); return; }
+  var email = payload.email;
+  var name = payload.name || payload.given_name || '';
+  var avatar = payload.picture || '';
+  var sub = payload.sub || '';
+  // Call backend to create account
+  fetch(API+'/api/auth/google',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:email,name:name,avatar_url:avatar,google_sub:sub,id_token:response.credential})})
+    .then(function(r){ if(!r.ok) throw new Error('Auth failed'); return r.json(); })
+    .then(function(data){
+      saveUser({email:data.email,name:data.name||name,api_key:data.api_key,tokens:data.tokens,stripe_customer_id:data.stripe_customer_id,avatar_url:avatar});
+      var am=document.getElementById('authModal'); if(am) am.classList.remove('open');
+      addMsg('assistant','Welcome '+data.email+'! Signed in with Google. Own account ready. api_key '+data.api_key.slice(0,16)+'...');
+    })
+    .catch(function(e){ alert('Google sign-in failed: '+e.message); });
+}
+function initGoogle(){
+  var clientId = window.TGDK_CONFIG && window.TGDK_CONFIG.GOOGLE_CLIENT_ID;
+  var hintEl=document.getElementById('googleHint');
+  var gOnload=document.getElementById('g_id_onload');
+  var gSignin=document.getElementById('g_id_signin');
+  if(!clientId){
+    if(hintEl) hintEl.style.display='block';
+    if(gOnload) gOnload.style.display='none';
+    // Keep custom Google button that shows instructions
+    var gBtn=document.getElementById('googleBtn');
+    if(gBtn) gBtn.onclick=function(){
+    };
+    return;
+  }
+  if(hintEl) hintEl.style.display='none';
+  // Setup GIS if available
+  function tryInit(){
+    if(!window.google || !google.accounts){ setTimeout(tryInit, 300); return; }
+    google.accounts.id.initialize({
+      client_id: clientId,
+      callback: handleGoogleCredential,
+      auto_select: false,
+      cancel_on_tap_outside: false
+    });
+    if(gOnload){
+      gOnload.setAttribute('data-client_id', clientId);
+      gOnload.setAttribute('data-callback','handleGoogleCredential');
+    }
+    // Render official button if container exists
+    if(gSignin){
+      google.accounts.id.renderButton(gSignin, {theme:'filled_black', size:'large', width: 360, text:'continue_with', shape:'pill'});
+      // Hide our custom button when official renders
+      var customBtn=document.getElementById('googleBtn');
+      if(customBtn) customBtn.style.display='none';
+    }
+    // Also enable One Tap
+    try{ google.accounts.id.prompt(); }catch(e){}
+  }
+  tryInit();
+  // Custom button also triggers One Tap / popup
+  var customBtn2=document.getElementById('googleBtn');
+  if(customBtn2) customBtn2.onclick=function(){ 
+    if(window.google && google.accounts) {
+      google.accounts.id.prompt();
+    } else {
+      alert('Google GIS loading... try again in 2 seconds');
+    }
+  };
+}
+
+// Init
+loadUser(); initGoogle(); setTimeout(initGoogle, 1000); renderAuth(); checkBackend(); setInterval(checkBackend,15000);
+
+function bind(id, event, fn){
+  var el=document.getElementById(id);
+  if(el) el.addEventListener(event, fn);
+}
+bind('navToggle','click',function(){ var m=$('#navMenu'); if(m) m.classList.toggle('open'); });
+document.addEventListener('click',function(e){ if(!e.target.closest('.nav-dropdown')){ var m=$('#navMenu'); if(m) m.classList.remove('open'); } });
+$$('[data-tab]').forEach(function(b){ b.addEventListener('click',function(){ switchTab(b.dataset.tab); }); });
+bind('signInBtn','click',function(){ var m=$('#authModal'); if(m) m.classList.add('open'); });
+bind('cancelAuth','click',function(){ var m=$('#authModal'); if(m) m.classList.remove('open'); });
+bind('confirmAuth','click',doLogin);
+bind('newWebsiteBtn','click',function(){ currentType='website'; var t=$('#projectModalTitle'); if(t) t.textContent='New Website'; var pt=$('#projTypeInput'); if(pt) pt.value='website'; var ps=$('#projStackInput'); if(ps) ps.value='nextjs'; var m=$('#projectModal'); if(m) m.classList.add('open'); });
+bind('newWebappBtn','click',function(){ currentType='webapp'; var t=$('#projectModalTitle'); if(t) t.textContent='New Webapp'; var pt=$('#projTypeInput'); if(pt) pt.value='webapp'; var ps=$('#projStackInput'); if(ps) ps.value='python-fastapi'; var m=$('#projectModal'); if(m) m.classList.add('open'); });
+bind('newSiteBtn','click',function(){ var m=$('#projectModal'); if(m) m.classList.add('open'); });
+bind('menuNewWebsite','click',function(){ currentType='website'; var t=$('#projectModalTitle'); if(t) t.textContent='New Website'; var pt=$('#projTypeInput'); if(pt) pt.value='website'; var m=$('#projectModal'); if(m) m.classList.add('open'); var nm=$('#navMenu'); if(nm) nm.classList.remove('open'); });
+bind('menuNewWebapp','click',function(){ currentType='webapp'; var t=$('#projectModalTitle'); if(t) t.textContent='New Webapp'; var pt=$('#projTypeInput'); if(pt) pt.value='webapp'; var m=$('#projectModal'); if(m) m.classList.add('open'); var nm=$('#navMenu'); if(nm) nm.classList.remove('open'); });
+bind('menuNewDomain','click',function(){ var m=$('#domainModal'); if(m) m.classList.add('open'); var nm=$('#navMenu'); if(nm) nm.classList.remove('open'); });
+bind('addDomainBtn','click',function(){ var m=$('#domainModal'); if(m) m.classList.add('open'); });
+bind('connectDomainFromRepo','click',function(){ var m=$('#domainModal'); if(m) m.classList.add('open'); });
+bind('cancelProj','click',function(){ var m=$('#projectModal'); if(m) m.classList.remove('open'); });
+bind('confirmProj','click',doCreateProject);
+bind('cancelDomain','click',function(){ var m=$('#domainModal'); if(m) m.classList.remove('open'); });
+bind('confirmDomain','click',doCreateDomain);
+bind('closeDnsResult','click',function(){ var m=$('#dnsResultModal'); if(m) m.classList.remove('open'); });
+bind('verifyDns','click',function(){ verifyDomain(); });
+bind('sendBtn','click',sendChat);
+bind('brandBtn','click',function(){ location.reload(); });
+var chatInput=$('#chatInput'); if(chatInput) chatInput.addEventListener('keydown',function(e){ if(e.key==='Enter') sendChat(); });
+bind('copyClone','click',function(){ var cb=$('#cloneBox'); if(cb) navigator.clipboard.writeText(cb.innerText); });
+$$('.stack-btn').forEach(function(b){ b.addEventListener('click',function(){ $$('.stack-btn').forEach(function(x){ x.classList.remove('active'); }); b.classList.add('active'); currentStack=b.dataset.stack; }); });
+
+})(); // IIFE
+</script>
+</body>
+</html>
+

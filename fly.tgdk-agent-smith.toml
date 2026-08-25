@@ -1,0 +1,109 @@
+# fly.toml for tgdk-agent-smith
+app = "tgdk-agent-smith"
+
+# ======================
+# Build Configuration
+# ======================
+[build]
+  dockerfile = "Dockerfile"
+  args = {
+    PYTHON_VERSION = "3.11-slim"
+  }
+
+# ======================
+# Deployment Configuration
+# ======================
+[deploy]
+  regions = ["iad"]
+
+# ======================
+# Environment Variables (Non-Sensitive)
+# ======================
+[env]
+  FLY_REGION = "iad"
+  GOBLIN_PATH = "./target/release/goblin_mirrorblade"
+  RATE_LIMIT = "100/minute"
+  AUTO_ROLL_SECRETS = "true"
+  IPFS_ADDRESS = "/ip4/127.0.0.1/tcp/5001"  # IPFS runs locally in this machine
+
+# ======================
+# Secrets (Sensitive)
+# ======================
+[secrets]
+  OLIVIA_AI_KEY = ""
+  EXPECTED_GOBLIN_HASH = ""
+  XEM_PRIVATE_KEY = ""
+  XEM_PUBLIC_KEY = ""
+  DATABASE_URL = ""
+
+[mounts]
+  source = "data"
+  destination = "/data"
+
+# ======================
+# HTTP Service Configuration (Port 8080)
+# ======================
+[[services]]
+  internal_port = 8080
+  protocol = "tcp"
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+  # Health checks
+  [[services.healthchecks]]
+    grace_period = "30s"
+    interval = "10s"
+    method = "GET"
+    path = "/health"
+    port = 8080
+    timeout = "5s"
+
+  # HTTP ports
+  [[services.ports]]
+    handlers = ["http"]
+    port = 80
+
+  [[services.ports]]
+    handlers = ["tls", "http"]
+    port = 443
+
+  [services.tls]
+    alpn = ["h2", "http/1.1"]
+    certs = []
+
+# ======================
+# IPFS Service Configuration (Port 5001)
+# ======================
+[[services]]
+  internal_port = 5001
+  protocol = "tcp"
+  auto_stop_machines = false
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[services.ports]]
+    handlers = ["http"]
+    port = 5001
+
+# ======================
+# Fly.io Machine Configuration
+# ======================
+[vm]
+  size = "shared-cpu-2x"
+  memory = "8gb"
+  cpu_kind = "shared"
+  cpus = 4
+
+# ======================
+# Volumes for Persistent Storage
+# ======================
+[[volumes]]
+  name = "ipfs_data"
+  size = "50gb"
+  destination = "/data/ipfs"
+
+[[volumes]]
+  name = "secrets_volume"
+  size = "1gb"
+  destination = "/data/secrets"

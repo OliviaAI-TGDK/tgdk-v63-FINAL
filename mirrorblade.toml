@@ -1,0 +1,63 @@
+[payload]
+  max_size_bytes = 1024  # Max payload size before shrinking
+  shrink_threshold = 0.8  # Shrink if payload > 80% of max_size
+  encryption_key = "${PAYLOAD_ENCRYPTION_KEY}"  # Injected via Fly.io secrets
+
+[intel]
+  targets = ["system_metadata", "network_traffic", "user_activity"]
+  compression = "zlib"  # or "lzma", "brotli"
+
+
+[recursion]
+  max_depth = 5  # Max recursive payload depth
+  lua_script = "/path/to/mirrorblade.lua"  # Path to Lua script for recursion
+
+# --- VPN Configuration (WireGuard) ---
+[vpn]
+  enabled = true
+  type = "wireguard"
+  port = 51820
+  private_key = "${VPN_PRIVATE_KEY}"
+  address = "10.8.0.1/24"
+  peers = [
+    { public_key = "${PEER_1_PUBLIC_KEY}", allowed_ips = "10.8.0.2/32" },
+    { public_key = "${PEER_2_PUBLIC_KEY}", allowed_ips = "10.8.0.3/32" }
+  ]
+
+# --- Payload Distribution Over VPN ---
+[distribution]
+  cost_per_payload = 0.01  # Base cost
+
+  [[ai_agents]]
+    endpoint = "https://openrouter.ai/api/v1/chat/completions"  # OpenRouter endpoint
+    api_key = "${OPENROUTER_API_KEY}"  # Use environment variable for the API key
+    cost_per_payload = 0.02  # Adjust cost as needed
+
+  [[ai_agents]]
+    endpoint = "https://api.mistral.ai/v1/chat"
+    api_key = "${MISTRAL_API_KEY}"
+    cost_per_payload = 0.05
+
+  [[ai_agents]]
+    endpoint = "https://api.together.ai/v1/chat"  # Example Llama provider
+    api_key = "${LLAMA_API_KEY}"
+    cost_per_payload = 0.07
+
+  [[ai_agents]]
+    endpoint = "http://10.8.0.2:8000/buy"  # Generic agent over VPN
+    api_key = "${AI_AGENT_1_KEY}"
+    cost_per_payload = 0.01
+
+[recursion]
+  max_depth = 5
+  lua_script = "/app/mirrorblade.lua"
+
+[[distribution.ai_agents]]
+  endpoint = "https://api.mistral.ai/v1/chat"
+  api_key = "${MISTRAL_API_KEY}"
+  cost_per_payload = 0.05  # Higher cost for premium API
+
+[[distribution.ai_agents]]
+  endpoint = "https://api.llama.com/v1/chat"  # Hypothetical; replace with actual Llama API endpoint
+  api_key = "${LLAMA_API_KEY}"
+  cost_per_payload = 0.07  # Adjust based on model cost
